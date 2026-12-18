@@ -1,6 +1,7 @@
 import Link from "next/link";
 import SiteFrame from "./components/SiteFrame";
 
+const FOUNDING_PRICE = "A$1,200";
 const FIRST_WEEK_PRICE = "A$2,000";
 
 const loop = [
@@ -65,9 +66,13 @@ export default function Home() {
 
       <section className={sectionClass}>
         <div className="mx-auto max-w-[56rem]">
-          <h2 className={h2Class}>The first week: {FIRST_WEEK_PRICE}, fixed price</h2>
+          <h2 className={h2Class}>The first week: {FOUNDING_PRICE}, fixed price</h2>
           <p className="mt-5 text-lg leading-relaxed text-[#2f2c27]">
             One week working beside your team, ending with a system you’re already using.
+          </p>
+          <p className="mt-3 text-base leading-relaxed text-[#625e55]">
+            {FOUNDING_PRICE} is the founding price for my first five clients. After that, the first
+            week is {FIRST_WEEK_PRICE}.
           </p>
           <ol className="mt-8 space-y-5">
             {loop.map((step, i) => (

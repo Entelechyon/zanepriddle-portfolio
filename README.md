@@ -12,7 +12,7 @@ One-page site for Built-In Growth: the promise, the paid first week, what gets b
 - `TEARDOWN_TO_EMAIL` (default `zane@zanepriddle.com`)
 - `TEARDOWN_FROM_EMAIL` (default Resend's test sender; use an address on a verified domain)
 
-The first-week price is `FIRST_WEEK_PRICE` in `app/page.tsx`. The demo video slot is a placeholder in the same file.
+The first-week prices are `FOUNDING_PRICE` (first five clients) and `FIRST_WEEK_PRICE` in `app/page.tsx`. The demo video slot is a placeholder in the same file.
 
 ## Stack
 
