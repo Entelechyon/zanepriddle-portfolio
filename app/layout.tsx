@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Built-In Growth | Zane Priddle",
   description:
-    "I build the systems that bring work in and run it, so you make more money with less manual effort. Start with a free teardown.",
+    "Show me the job that eats your week and I’ll build the system that does it. Start with a free teardown.",
   applicationName: "Zane Priddle",
   authors: [{ name: "Zane Priddle", url: "https://zanepriddle.com" }],
   creator: "Zane Priddle",
@@ -31,14 +31,14 @@ export const metadata: Metadata = {
     url: "https://zanepriddle.com",
     title: "Built-In Growth | Zane Priddle",
     description:
-      "I build the systems that bring work in and run it, so you make more money with less manual effort. Start with a free teardown.",
+      "Show me the job that eats your week and I’ll build the system that does it. Start with a free teardown.",
     siteName: "Zane Priddle",
   },
   twitter: {
     card: "summary",
     title: "Built-In Growth | Zane Priddle",
     description:
-      "I build the systems that bring work in and run it, so you make more money with less manual effort. Start with a free teardown.",
+      "Show me the job that eats your week and I’ll build the system that does it. Start with a free teardown.",
   },
   robots: {
     index: true,
