@@ -1,0 +1,145 @@
+import type { Metadata } from "next";
+import { isAdmin } from "@/lib/pipeline/security";
+import { dateLabel, today } from "@/lib/pipeline/dates";
+import { listEntries, listMail, statuses, type Entry, type MailRow } from "@/lib/pipeline/store";
+import { logout, manageEntry, recordDecision } from "./actions";
+import { Login } from "./login";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Client pipeline | Built-In Growth", robots: { index: false, follow: false } };
+const button = "rounded border border-stone-500 px-3 py-2 hover:bg-stone-100";
+const results: Record<string, string> = {
+  invalid: "This action or link is invalid.",
+  "bad-link": "Paste a valid HTTPS video link.",
+  setup: "Sending is not configured or the follow-up copy has not been enabled.",
+  unchanged: "Nothing changed. This entry may have moved already or still need its acceptance email.",
+  error: "The action could not be saved. Check the pipeline before trying again.",
+  "decision-sent": "Decision saved and email accepted by Resend.",
+  "decision-pending": "Decision saved. Email is pending; check its delivery row.",
+  queued: "Teardown queued.",
+  booked: "Call marked booked.",
+  stopped: "Contact stopped for this request. Already sent mail cannot be recalled.",
+  "video-sent": "Teardown sent.",
+  "video-pending": "Video saved. Email pending; check its delivery row.",
+  "mail-sent": "Email accepted by Resend.",
+  "mail-pending": "Email still pending. Check the delivery row before retrying.",
+};
+
+function Card({ entry, mail, overdue }: { entry: Entry; mail: MailRow[]; overdue: boolean }) {
+  const req = entry.request;
+  const acceptedMail = mail.some((m) => m.kind === "accepted" && m.sent_at);
+  return <article id={entry.id} className="space-y-3 rounded-xl border border-stone-300 bg-white p-5 [overflow-wrap:anywhere]">
+    <div>
+      <h3 className="text-xl font-semibold">{req.name} · {req.website}</h3>
+      <p className="text-sm">{req.email} · {entry.status} · Received {dateLabel(today(entry.created_at))}</p>
+    </div>
+    <p><strong>Next:</strong> {entry.next_action}{entry.due_date && <> · <span className={overdue ? "font-semibold text-red-800" : ""}>
+      {overdue ? "Overdue: " : "Due: "}{dateLabel(entry.due_date)}</span></>}</p>
+    {entry.teardown_week && <p><strong>Teardown week:</strong> {dateLabel(entry.teardown_week)}</p>}
+    {entry.contact_stopped_at && <p className="font-semibold text-red-800">No further contact on this request</p>}
+    <details open={entry.status === "New"} className="space-y-2">
+      <summary className="cursor-pointer font-semibold">Intake and draft triage</summary>
+      <p><strong>Offer and customer:</strong> {req.sell}</p>
+      <p><strong>Time drain:</strong> {req.task}</p>
+      <p><strong>Customer source:</strong> {req.source}</p>
+      <p><strong>Kit opt-in:</strong> {req.updates ? "Yes" : "No"}</p>
+      {entry.triage_state === "ready" ? <>
+        <p><strong>AI fit note:</strong> {entry.triage_fit}</p>
+        <p><strong>First fix:</strong> {entry.triage_first_fix}</p>
+        {entry.triage_suggested_week && <p><strong>AI suggested week (not reserved):</strong> {dateLabel(entry.triage_suggested_week)}</p>}
+      </> : <p><strong>AI triage:</strong> {entry.triage_state}</p>}
+    </details>
+    {entry.questionnaire && <details className="space-y-2">
+      <summary className="cursor-pointer font-semibold">Questionnaire responses</summary>
+      <p><strong>Why now:</strong> {entry.questionnaire.whyNow || "Not supplied"}</p>
+      <p><strong>Already tried:</strong> {entry.questionnaire.tried || "Not supplied"}</p>
+      <p><strong>What they’d do with the time:</strong> {entry.questionnaire.freedTime || "Not supplied"}</p>
+      <p><strong>Recording:</strong> {entry.questionnaire.recording || "Not supplied"}</p>
+    </details>}
+    {!entry.contact_stopped_at && entry.status === "New" && <div className="flex flex-wrap gap-2">
+      {(["accept", "decline"] as const).map((decision) => <form key={decision} action={recordDecision}>
+        <input type="hidden" name="id" value={entry.id} />
+        <input type="hidden" name="decision" value={decision} />
+        <button className={button}>{decision === "accept" ? "Accept and reserve week" : "Not a fit"}</button>
+      </form>)}
+    </div>}
+    {!entry.contact_stopped_at && entry.status === "Accepted" && acceptedMail && <form action={manageEntry}>
+      <input type="hidden" name="id" value={entry.id} />
+      <input type="hidden" name="op" value="queue" />
+      <button className={button}>Queue without questionnaire</button>
+    </form>}
+    {!entry.contact_stopped_at && entry.status === "Teardown queued" && !entry.video_url && acceptedMail &&
+      <form action={manageEntry} className="space-y-2">
+        <input type="hidden" name="id" value={entry.id} />
+        <label className="block">Video URL <input type="url" required maxLength={2000} name="video"
+          placeholder="https://…" className="w-full rounded border p-2" /></label>
+        <input type="hidden" name="op" value="send" />
+        <button className={button}>Email teardown and booking link</button>
+      </form>}
+    {entry.video_url && <p><strong>Saved video:</strong> {entry.video_url}</p>}
+    {entry.status === "Teardown sent" && <form action={manageEntry}>
+      <input type="hidden" name="id" value={entry.id} />
+      <input type="hidden" name="op" value="booked" />
+      <button className={button}>Mark call booked</button>
+    </form>}
+    <details open={mail.some((m) => !m.sent_at)} className="space-y-2">
+      <summary className="cursor-pointer font-semibold">Email delivery</summary>
+      {mail.map((m) => <div key={m.kind} className="flex flex-wrap items-center gap-2 text-sm">
+        <span>{m.kind}: {m.sent_at ? "Accepted by Resend" : m.last_error || "Pending"}</span>
+        {!m.sent_at && !m.last_error?.startsWith("Retry window closed") && (!entry.contact_stopped_at || m.kind === "alert") &&
+          <form action={manageEntry} className="inline">
+            <input type="hidden" name="id" value={entry.id} />
+            <input type="hidden" name="kind" value={m.kind} />
+            <input type="hidden" name="op" value="retry" />
+            <button className={button}>Retry {m.kind}</button>
+          </form>}
+      </div>)}
+    </details>
+    {!entry.contact_stopped_at && <details>
+      <summary className="cursor-pointer text-sm">Contact controls</summary>
+      <form action={manageEntry} className="mt-2">
+        <input type="hidden" name="id" value={entry.id} />
+        <input type="hidden" name="op" value="stop" />
+        <button className={button}>Stop further emails about this request</button>
+      </form>
+    </details>}
+  </article>;
+}
+
+export default async function PipelinePage({ searchParams }: { searchParams: Promise<{ login?: string; result?: string }> }) {
+  const search = await searchParams;
+  if (!await isAdmin()) return <main className="mx-auto max-w-3xl p-6">
+    <h1 className="text-3xl font-bold">Built-In Growth pipeline</h1>
+    <Login failed={search.login === "failed"} />
+  </main>;
+  let entries: Entry[], mail: Awaited<ReturnType<typeof listMail>>;
+  try {
+    [entries, mail] = await Promise.all([listEntries(), listMail()]);
+  } catch {
+    return <main className="p-6"><h1>Built-In Growth pipeline</h1><p>Database unavailable. Check configuration and migration.</p></main>;
+  }
+  const date = today();
+  const late = (e: Entry) => !!e.due_date && e.due_date < date;
+  const delivery = new Map<string, MailRow[]>();
+  for (const row of mail) delivery.set(row.entry_id, [...(delivery.get(row.entry_id) ?? []), row]);
+  const card = (entry: Entry) => <Card key={entry.id} entry={entry} overdue={late(entry)} mail={delivery.get(entry.id) ?? []} />;
+  const result = typeof search.result === "string" && Object.hasOwn(results, search.result) ? results[search.result] : null;
+  return <main className="mx-auto max-w-5xl space-y-8 bg-stone-50 p-6">
+    <header className="flex flex-wrap items-start justify-between gap-3">
+      <div><h1 className="text-3xl font-bold">Built-In Growth pipeline</h1><p>Teardown requests · Melbourne time</p></div>
+      <form action={logout}><button className={button}>Sign out</button></form>
+    </header>
+    {result && <p role="status" className="rounded border bg-white p-3">{result}</p>}
+    {entries.some(late) && <section className="grid gap-3">
+      <h2 className="text-2xl font-bold">Overdue</h2>{entries.filter(late).map(card)}
+    </section>}
+    {statuses.map((status) => {
+      const group = entries.filter((e) => e.status === status && !late(e));
+      const count = entries.filter((e) => e.status === status).length;
+      return <section key={status} className="grid gap-3">
+        <h2 className="text-xl font-bold">{status} ({count})</h2>
+        {group.length ? group.map(card) : <p>{count ? "All shown under Overdue." : "None."}</p>}
+      </section>;
+    })}
+  </main>;
+}

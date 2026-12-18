@@ -1,0 +1,215 @@
+import assert from "node:assert/strict";
+import { randomBytes, randomUUID } from "node:crypto";
+import { readFile, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { setTimeout as sleep } from "node:timers/promises";
+import { chromium } from "playwright";
+import pg from "pg";
+
+const dbUrl = new URL(process.env.PIPELINE_TEST_DATABASE_URL || "postgres://postgres@127.0.0.1:5432/pipeline_test");
+assert.ok(["127.0.0.1", "localhost"].includes(dbUrl.hostname) && dbUrl.pathname === "/pipeline_test",
+  "Use a fresh, disposable, loopback Postgres database named pipeline_test.");
+const scratch = await mkdtemp(path.join(tmpdir(), "big-pipeline-test-"));
+const log = path.join(scratch, "provider.ndjson");
+const base = "http://127.0.0.1:" + (process.env.PIPELINE_TEST_PORT || "3412");
+const password = randomBytes(32).toString("hex");
+const signingSecret = randomBytes(32).toString("hex");
+const db = new pg.Client({ connectionString: dbUrl.href });
+let server, browser, logs = "";
+const useBuild = process.env.PIPELINE_TEST_USE_BUILD === "1";
+
+async function eventually(fn, attempts = 100) {
+  for (let i = 0; i < attempts; i++) {
+    const value = await fn();
+    if (value) return value;
+    await sleep(100);
+  }
+  throw new Error("Timed out waiting for pipeline state");
+}
+const events = async () => (await readFile(log, "utf8").catch(() => ""))
+  .trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
+const allMail = async () => (await events()).filter((event) => event.type === "resend");
+const byKind = async (id, kind) => (await allMail()).find((item) => item.key === `pipeline/${id}/${kind}`);
+const row = async (id) => (await db.query("SELECT *, teardown_week::text AS week FROM teardown_entries WHERE id=$1", [id])).rows[0];
+const lookupLink = (text, label) => text.split("\n").find((line) => line.startsWith(label)).slice(label.length);
+const data = (i, other = {}) => ({
+  name: `Fictional business ${i}`, email: `buyer-${i}@example.test`, website: "example.test",
+  sell: "Kayak rentals", task: "Following up outstanding quotes", source: "Website enquiries", requestId: randomUUID(), ...other,
+});
+const submit = (item) => fetch(base + "/api/teardown", {
+  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(item),
+});
+async function start(ai = true, booking = "https://cal.example.test/fake") {
+  logs = "";
+  server = spawn(process.execPath, ["--import", "./tests/provider-stub.mjs",
+    "./node_modules/next/dist/bin/next", useBuild ? "start" : "dev",
+    "-H", "127.0.0.1", "-p", new URL(base).port], {
+    env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1",
+      DATABASE_URL: dbUrl.href, RESEND_API_KEY: "local-stub", KIT_API_KEY: "must-not-be-called",
+      ANTHROPIC_API_KEY: ai ? "local-stub" : "", PIPELINE_EMAIL_MODE: "test", PIPELINE_TEST_ORIGIN: base,
+      PIPELINE_TEST_LOG: log, PIPELINE_ADMIN_PASSWORD: password, PIPELINE_SIGNING_SECRET: signingSecret,
+      CALCOM_BOOKING_URL: booking },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  for (const stream of [server.stdout, server.stderr]) stream.on("data", (chunk) => { logs += chunk; });
+  await eventually(async () => (await fetch(base + "/admin/pipeline").catch(() => null))?.ok, 250);
+}
+async function stop() {
+  if (server && server.exitCode === null) {
+    const exit = once(server, "exit");
+    server.kill("SIGTERM");
+    await exit;
+  }
+}
+async function signIn(page) {
+  await page.goto(base + "/admin/pipeline");
+  await page.getByLabel("Admin password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByText("Teardown requests · Melbourne time").waitFor();
+}
+try {
+  await db.connect();
+  assert.equal((await db.query("SELECT to_regclass('teardown_entries') AS existing")).rows[0].existing, null,
+    "Refusing to reuse an existing pipeline table. Create a fresh pipeline_test database.");
+  await db.query(await readFile("db/migrations/001-client-pipeline.sql", "utf8"));
+  await db.query(await readFile("db/migrations/002-mail-payload-fingerprint.sql", "utf8"));
+  await start();
+  browser = await chromium.launch({ executablePath: process.env.PIPELINE_TEST_CHROMIUM || undefined, args: ["--no-sandbox"] });
+  const anon = await (await browser.newContext()).newPage();
+  const admin = await (await browser.newContext()).newPage();
+
+  // Enter through the actual public form, not a database fixture.
+  const example = data("main");
+  await anon.goto(base + "/teardown");
+  await anon.locator("input[name=name]").fill(example.name);
+  await anon.locator("input[name=email]").fill(example.email);
+  await anon.locator("input[name=website]").fill(example.website);
+  for (const key of ["sell", "task", "source"]) await anon.locator(`textarea[name=${key}]`).fill(example[key]);
+  await anon.locator("input[name=updates]").check();
+  await anon.getByRole("button", { name: "Send my request" }).click();
+  await anon.waitForURL("**/thanks");
+  const entryId = (await db.query("SELECT id FROM teardown_entries WHERE request->>'email'=$1", [example.email])).rows[0].id;
+  await eventually(async () => (await row(entryId)).triage_state === "ready");
+  assert.match((await row(entryId)).triage_first_fix, /quote follow-up/);
+  const alert = await byKind(entryId, "alert");
+  assert.match(alert.payload.text, /Yes, ticked the box/);
+  assert.match((await byKind(entryId, "confirmation")).payload.text, /Thanks for sending this through/);
+  const accept = lookupLink(alert.payload.text, "Accept: ");
+  const decline = lookupLink(alert.payload.text, "Not a fit: ");
+  const scan = await anon.goto(accept);
+  assert.match(scan.headers()["cache-control"], /no-store/);
+  assert.equal(scan.headers()["referrer-policy"], "no-referrer");
+  await anon.getByLabel("Admin password").waitFor();
+  assert.equal((await row(entryId)).status, "New");
+  await anon.goto(base + "/admin/pipeline");
+  assert.equal(await anon.getByText(example.email).count(), 0);
+  await signIn(admin);
+  await admin.goto(accept);
+  assert.equal((await row(entryId)).status, "New");
+  await admin.getByRole("button", { name: "Confirm acceptance" }).click();
+  await admin.getByText("Decision saved and email accepted by Resend.").waitFor();
+  assert.equal((await row(entryId)).status, "Accepted");
+  const accepted = await byKind(entryId, "accepted");
+  assert.match(accepted.payload.text, /week starting Monday/);
+  await admin.goto(decline); // stale opposite decision cannot change outcome
+  await admin.getByText("This request cannot be acted on from this link.").waitFor();
+  assert.equal(await byKind(entryId, "declined"), undefined);
+
+  const questionnaire = accepted.payload.text.split("\n").find((line) => line.startsWith(base + "/teardown/questionnaire"));
+  await anon.goto(questionnaire);
+  await anon.locator("textarea[name=whyNow]").fill("Quotes are piling up.");
+  await anon.locator("textarea[name=tried]").fill("A shared spreadsheet.");
+  await anon.getByRole("button", { name: "Send my answers" }).click();
+  await anon.getByText("Thanks, your answers are saved.").waitFor();
+  assert.equal((await row(entryId)).status, "Teardown queued");
+  assert.equal((await row(entryId)).questionnaire.whyNow, "Quotes are piling up.");
+  await admin.goto(base + "/admin/pipeline");
+  await admin.locator("input[name=video]").fill("https://video.example.test/ambiguous-send");
+  await admin.getByRole("button", { name: "Email teardown and booking link" }).click();
+  try {
+    await admin.getByText("Video saved. Email pending; check its delivery row.").waitFor({ timeout: 5000 });
+  } catch (e) {
+    console.error("Video send result:", await admin.locator("[role=status]").allTextContents());
+    console.error("Video send state:", (await row(entryId)).status, Boolean((await row(entryId)).video_url));
+    throw e;
+  }
+  assert.equal((await row(entryId)).status, "Teardown queued");
+  const attempts = async () => (await events()).filter((event) =>
+    event.type === "resend-attempt" && event.key === `pipeline/${entryId}/teardown`).length;
+  assert.equal(await attempts(), 1);
+  await stop();
+  await start(true, "https://cal.example.test/changed");
+  await admin.goto(base + "/admin/pipeline");
+  await admin.getByRole("button", { name: "Retry teardown" }).click();
+  await admin.getByText(/Email details changed or original details are unavailable/).waitFor();
+  assert.equal(await attempts(), 1, "A changed message must not reach Resend");
+  assert.equal((await row(entryId)).status, "Teardown queued");
+  await stop();
+  await start();
+  await admin.goto(base + "/admin/pipeline");
+  await admin.getByRole("button", { name: "Retry teardown" }).click();
+  await admin.getByText("Email accepted by Resend.", { exact: true }).waitFor();
+  assert.equal((await row(entryId)).status, "Teardown sent");
+  const video = (await byKind(entryId, "teardown")).payload.text;
+  assert.match(video, /https:\/\/video\.example\.test\/ambiguous-send/);
+  assert.match(video, /https:\/\/cal\.example\.test\/fake/);
+  assert.equal((await allMail()).filter((m) => m.key.endsWith("/teardown")).length, 1);
+  await admin.getByRole("button", { name: "Mark call booked" }).click();
+  await admin.getByText("Call marked booked.").waitFor();
+
+  // Five parallel acceptances with one slot already occupied: four fill the first week and one rolls over.
+  const extra = [data(1), data(2), data(3), data(4), data(5), data(6, { task: "triage unavailable" })];
+  for (const item of extra) assert.equal((await submit(item)).status, 200);
+  assert.equal((await submit(extra[0])).status, 200);
+  assert.equal((await allMail()).filter((m) => m.key.startsWith(`pipeline/${extra[0].requestId}/`)).length, 2);
+  assert.equal((await submit({ ...extra[0], task: "Conflicting submission" })).status, 409);
+  assert.equal((await submit(data("non-test", { email: "not-a-test@example.com" }))).status, 400);
+  await eventually(async () => (await row(extra[5].requestId)).triage_state === "failed");
+
+  const tabs = await Promise.all(extra.slice(0, 5).map(() => admin.context().newPage()));
+  await Promise.all(tabs.map(async (tab, i) => {
+    const alert = await byKind(extra[i].requestId, "alert");
+    await tab.goto(lookupLink(alert.payload.text, "Accept: "));
+    await tab.getByRole("button", { name: "Confirm acceptance" }).click();
+    await tab.getByText("Decision saved and email accepted by Resend.").waitFor();
+  }));
+  const cap = await db.query("SELECT teardown_week::text AS week, count(*)::int AS n FROM teardown_entries WHERE teardown_week IS NOT NULL GROUP BY teardown_week ORDER BY teardown_week");
+  assert.deepEqual(cap.rows.map((r) => r.n), [5, 1]);
+  const final = extra[5];
+  await admin.goto(lookupLink((await byKind(final.requestId, "alert")).payload.text, "Not a fit: "));
+  await admin.getByRole("button", { name: "Confirm not a fit" }).click();
+  await admin.getByText("Decision saved and email accepted by Resend.").waitFor();
+  assert.equal((await row(final.requestId)).status, "Declined");
+  assert.ok(await byKind(final.requestId, "declined"));
+
+  // Expiry and tampering are rejected without changing state.
+  const acceptUrl = new URL(accept);
+  const [purpose, id, , ] = acceptUrl.searchParams.get("token").split(".");
+  const { createHmac } = await import("node:crypto");
+  const expired = `${purpose}.${id}.${Date.now() - 1000}`;
+  acceptUrl.searchParams.set("token", expired + "." + createHmac("sha256", signingSecret).update(expired).digest("base64url"));
+  await admin.goto(acceptUrl.href);
+  await admin.getByText("Invalid or expired decision link").waitFor();
+  await admin.goto(accept + "x");
+  await admin.getByText("Invalid or expired decision link").waitFor();
+
+  await stop();
+  await start(false);
+  const noAi = data("no-ai");
+  assert.equal((await submit(noAi)).status, 200);
+  await eventually(async () => (await row(noAi.requestId)).triage_state === "skipped");
+  assert.ok(await byKind(noAi.requestId, "confirmation"));
+  assert.equal((await events()).filter((event) => event.type === "forbidden-kit").length, 0);
+  console.log("PASS: browser intake and triage, scanner-safe accept, questionnaire, changed email held, video retry without duplicates, booked status, capacity race, decline, signed-link expiry/tampering, duplicate form, and optional AI.");
+} catch (error) {
+  console.error(logs);
+  throw error;
+} finally {
+  await browser?.close();
+  await stop();
+  await db.end();
+  await rm(scratch, { recursive: true, force: true });
+}
