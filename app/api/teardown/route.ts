@@ -57,7 +57,7 @@ zanepriddle.com`;
 async function sendEmails(req: TeardownRequest) {
   const apiKey = process.env.RESEND_API_KEY;
   const to = process.env.TEARDOWN_TO_EMAIL || "zane@zanepriddle.com";
-  const from = process.env.TEARDOWN_FROM_EMAIL || "Teardown requests <onboarding@resend.dev>";
+  const from = process.env.TEARDOWN_FROM_EMAIL || "Zane Priddle <zane@zanepriddle.com>";
   const text = (Object.keys(FIELDS) as Field[]).map((k) => `${FIELDS[k]}:\n${req[k]}`).join("\n\n");
 
   if (!apiKey) {
@@ -75,13 +75,8 @@ async function sendEmails(req: TeardownRequest) {
     text,
   });
 
-  // 2. Confirm to the enquirer. Resend's shared test sender can only mail the account
-  // owner, so this waits until TEARDOWN_FROM_EMAIL is on the verified zanepriddle.com domain.
-  // A failure here is logged but doesn't fail the request: Zane already has it.
-  if (from.includes("resend.dev")) {
-    console.log("Confirmation email skipped: TEARDOWN_FROM_EMAIL is not on a verified domain.");
-    return;
-  }
+  // 2. Confirm to the enquirer. A failure here is logged but doesn't fail the request:
+  // Zane already has it.
   try {
     await resend(apiKey, {
       from,
