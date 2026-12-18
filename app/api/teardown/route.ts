@@ -1,4 +1,6 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { recordEnquiry, triageEntry } from "@/lib/pipeline/intake";
+import { addWorkingDays, longDate } from "@/lib/workdays";
 
 const FIELDS = {
   name: "Name",
@@ -13,6 +15,9 @@ type Field = keyof typeof FIELDS;
 type TeardownRequest = Record<Field, string> & { updates: boolean };
 
 const MAX_LENGTH = 2000;
+
+// Leaves time for Claude's triage, which runs after the response is sent.
+export const maxDuration = 60;
 
 function parse(body: unknown): TeardownRequest | null {
   if (!body || typeof body !== "object") return null;
@@ -38,30 +43,10 @@ async function resend(apiKey: string, payload: Record<string, unknown>) {
   if (!res.ok) throw new Error(`Resend responded ${res.status}: ${await res.text()}`);
 }
 
-// Victorian and national public holidays (Business Victoria lists). Update each year.
-// The 2027 AFL Grand Final Friday isn't set yet: add it once announced.
-const PUBLIC_HOLIDAYS = new Set([
-  "2026-12-25", "2026-12-28",
-  "2027-01-01", "2027-01-26", "2027-03-08", "2027-03-26", "2027-03-29",
-  "2027-06-14", "2027-11-02", "2027-12-27", "2027-12-28",
-]);
-
 // The date two working days from now, in Zane's time zone, e.g. "Monday 21 December".
 // Skips weekends and public holidays.
-function replyByDate(now = new Date()) {
-  const tz = "Australia/Melbourne";
-  const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" })
-    .format(now)
-    .split("-")
-    .map(Number);
-  const date = new Date(Date.UTC(y, m - 1, d));
-  let added = 0;
-  while (added < 2) {
-    date.setUTCDate(date.getUTCDate() + 1);
-    const day = date.getUTCDay();
-    if (day !== 0 && day !== 6 && !PUBLIC_HOLIDAYS.has(date.toISOString().slice(0, 10))) added++;
-  }
-  return new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(date);
+function replyByDate() {
+  return longDate(addWorkingDays(2));
 }
 
 function confirmationText(req: TeardownRequest) {
@@ -121,12 +106,13 @@ async function addToList(req: TeardownRequest) {
   await kit(apiKey, `/tags/${tag!.id}/subscribers/${subscriber.id}`, { method: "POST", body: "{}" });
 }
 
-async function sendEmails(req: TeardownRequest) {
+async function sendEmails(req: TeardownRequest, reviewUrl?: string) {
   const apiKey = process.env.RESEND_API_KEY;
   const to = process.env.TEARDOWN_TO_EMAIL || "zane@zanepriddle.com";
   const from = process.env.TEARDOWN_FROM_EMAIL || "Zane Priddle <zane@zanepriddle.com>";
   const text = (Object.keys(FIELDS) as Field[]).map((k) => `${FIELDS[k]}:\n${req[k]}`).join("\n\n")
-    + `\n\nMailing list:\n${req.updates ? "Yes, ticked the box" : "No"}`;
+    + `\n\nMailing list:\n${req.updates ? "Yes, ticked the box" : "No"}`
+    + (reviewUrl ? `\n\nReview and decide (Claude's triage appears within a minute):\n${reviewUrl}` : "");
 
   if (!apiKey) {
     // No delivery configured yet (e.g. preview deployments). Log so nothing is silently lost.
@@ -171,8 +157,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Please fill in every field with a valid email." }, { status: 400 });
   }
 
+  // Save it to the pipeline first, so nothing is lost even if email fails.
+  // A pipeline failure doesn't fail the request: the email below still reaches Zane.
+  let saved: Awaited<ReturnType<typeof recordEnquiry>> = null;
   try {
-    await sendEmails(req);
+    saved = await recordEnquiry(req, new URL(request.url).origin);
+  } catch (err) {
+    console.error("Saving to the pipeline failed", err);
+  }
+
+  try {
+    await sendEmails(req, saved?.reviewUrl);
   } catch (err) {
     console.error("Teardown delivery failed", err);
     return NextResponse.json({ error: "Your request didn’t go through." }, { status: 502 });
@@ -186,5 +181,7 @@ export async function POST(request: Request) {
       console.error("Mailing list opt-in failed", err);
     }
   }
+  // Claude drafts the triage after the response, so the enquirer isn't kept waiting.
+  if (saved) after(() => triageEntry(saved.id));
   return NextResponse.json({ ok: true });
 }
