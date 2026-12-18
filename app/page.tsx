@@ -10,7 +10,7 @@ const FIRST_WEEK_PRICE = "A$2,000";
 const loop = [
   "On a call, you show me the job that eats your week.",
   "I build a rough working version while we’re still talking.",
-  "Most changes are finished that night, and all of them within two days.",
+  "Most agreed changes are finished that night. Everything in the agreed scope that’s in my hands is done within two business days of the session.",
   "At each check-in you click through it yourself, rather than watch me demo it.",
 ];
 
@@ -49,7 +49,7 @@ const questions = [
   },
   {
     q: "What does the retainer cost, and can I stop?",
-    a: "It’s priced once we both know what’s worth running, and you can stop at any time.",
+    a: "It’s optional. If you want one, it’s priced once we both know what’s worth running, and you can stop at any time. Without it, the system is still yours.",
   },
 ];
 
@@ -168,10 +168,16 @@ export default function Home() {
             <p className="mt-5 text-lg font-medium leading-relaxed text-[#1f1d19]">
               If I can’t show you a rough working version on our first call, you don’t pay.
             </p>
+            <p className="mt-2 text-base leading-relaxed text-[#625e55]">
+              When you book, we agree in writing which job we’re tackling and what the first
+              version needs to do. If I show you that working on the call, the {FOUNDING_PRICE} is
+              payable. If I can’t, you owe nothing.
+            </p>
           </div>
           <p className="mt-8 text-base leading-relaxed text-[#625e55]">
-            After the first week, we build out whatever’s worth building next. Then I host and
-            improve it on a monthly retainer.
+            The week ends there. You keep the system, and you’re free to walk away. If you want
+            more, we can scope the next build, and I can host and improve it on an optional
+            monthly retainer.
           </p>
         </div>
       </section>

@@ -5,11 +5,12 @@ const FIELDS = {
   email: "Email",
   website: "Website",
   sell: "What they sell, and to whom",
-  task: "Task that eats the most hours",
+  task: "Job costing them the most time or money",
   source: "Where new customers come from",
 } as const;
 
 type Field = keyof typeof FIELDS;
+const OPTIONAL = new Set<Field>(["website"]);
 type TeardownRequest = Record<Field, string> & { updates: boolean };
 
 const MAX_LENGTH = 2000;
@@ -19,8 +20,10 @@ function parse(body: unknown): TeardownRequest | null {
   const input = body as Record<string, unknown>;
   const out = {} as TeardownRequest;
   for (const key of Object.keys(FIELDS) as Field[]) {
-    const value = input[key];
-    if (typeof value !== "string" || !value.trim() || value.length > MAX_LENGTH) return null;
+    const value = input[key] ?? "";
+    if (typeof value !== "string" || value.length > MAX_LENGTH) return null;
+    // Website is optional: plenty of good businesses have a poor site or none.
+    if (!value.trim() && !OPTIONAL.has(key)) return null;
     out[key] = value.trim();
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(out.email)) return null;
@@ -125,7 +128,7 @@ async function sendEmails(req: TeardownRequest) {
   const apiKey = process.env.RESEND_API_KEY;
   const to = process.env.TEARDOWN_TO_EMAIL || "zane@zanepriddle.com";
   const from = process.env.TEARDOWN_FROM_EMAIL || "Zane Priddle <zane@zanepriddle.com>";
-  const text = (Object.keys(FIELDS) as Field[]).map((k) => `${FIELDS[k]}:\n${req[k]}`).join("\n\n")
+  const text = (Object.keys(FIELDS) as Field[]).map((k) => `${FIELDS[k]}:\n${req[k] || "(none given)"}`).join("\n\n")
     + `\n\nMailing list:\n${req.updates ? "Yes, ticked the box" : "No"}`;
 
   if (!apiKey) {
@@ -139,7 +142,7 @@ async function sendEmails(req: TeardownRequest) {
     from,
     to: [to],
     reply_to: req.email,
-    subject: `Teardown request: ${req.name} (${req.website})`,
+    subject: `Teardown request: ${req.name}${req.website ? ` (${req.website})` : ""}`,
     text,
   });
 
@@ -168,7 +171,7 @@ export async function POST(request: Request) {
 
   const req = parse(body);
   if (!req) {
-    return NextResponse.json({ error: "Please fill in every field with a valid email." }, { status: 400 });
+    return NextResponse.json({ error: "Please fill in every required field with a valid email." }, { status: 400 });
   }
 
   try {
