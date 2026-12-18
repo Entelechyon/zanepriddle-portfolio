@@ -36,19 +36,44 @@ async function resend(apiKey: string, payload: Record<string, unknown>) {
   if (!res.ok) throw new Error(`Resend responded ${res.status}: ${await res.text()}`);
 }
 
+// The date two working days from now, in Zane's time zone, e.g. "Monday 21 December".
+function replyByDate(now = new Date()) {
+  const tz = "Australia/Melbourne";
+  const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" })
+    .format(now)
+    .split("-")
+    .map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  let added = 0;
+  while (added < 2) {
+    date.setUTCDate(date.getUTCDate() + 1);
+    const day = date.getUTCDay();
+    if (day !== 0 && day !== 6) added++;
+  }
+  return new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(date);
+}
+
 function confirmationText(req: TeardownRequest) {
   const firstName = req.name.split(/\s+/)[0];
   return `Hi ${firstName},
 
-Thanks for sending your teardown request. I've got it, and here's what happens next:
+Thanks for sending this through. I've got it, and I read every one myself.
 
-1. I read every request. Within 2 working days, I'll email to say whether I can help and which week your teardown is in.
-2. That week, you'll get a five-minute video: the one fix I'd make first, and one question for you.
-3. If you want it built, reply and we'll book your first week. If not, keep the video and use it.
+Here's what happens next:
 
-This is a one-off reply to your request. You haven't been added to any mailing list.
+1. By ${replyByDate()} I'll email to say whether I can help, and which week your teardown is in.
+2. That week you'll get a five-minute video: the one fix I'd make first, and one question for you.
+3. If you want it built, we'll book your first week. If not, keep the video and use it.
 
-If anything changes in the meantime, just reply to this email.
+If you'd like a sharper teardown, reply to this email with a line or two on any of these. They're optional:
+
+- What made you look at this now?
+- What have you already tried, and what happened?
+- If that task ran itself, what would you do with the time?
+
+A quick screen recording of you doing the task (Loom or your phone is fine) helps more than anything you could write.
+
+You haven't been added to a mailing list. This is a one-off reply to your request.
 
 Zane Priddle
 zanepriddle.com`;
