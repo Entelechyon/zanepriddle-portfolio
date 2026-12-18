@@ -1,6 +1,9 @@
 import Link from "next/link";
 import SiteFrame from "./components/SiteFrame";
 
+// Turn on once the demo video (made-up data) is recorded.
+const SHOW_DEMO = false;
+
 const FOUNDING_PRICE = "A$1,200";
 const FIRST_WEEK_PRICE = "A$2,000";
 
@@ -92,7 +95,8 @@ export default function Home() {
           </div>
         </div>
       </section>
-      <section className={`${sectionClass} bg-[#e8e1d5]`}>
+      {SHOW_DEMO && (
+      <section className={sectionClass}>
         <div className="mx-auto max-w-[56rem]">
           <h2 className={h2Class}>See one working</h2>
           {/* Placeholder until the demo (made-up data) is recorded. */}
@@ -103,7 +107,8 @@ export default function Home() {
           </div>
         </div>
       </section>
-      <section className={sectionClass}>
+      )}
+      <section className={`${sectionClass} bg-[#e8e1d5]`}>
         <div className="mx-auto max-w-[56rem]">
           <div>
             <h2 className={h2Class}>Who I am</h2>
@@ -118,7 +123,7 @@ export default function Home() {
           </div>
         </div>
       </section>
-      <section className={`${sectionClass} bg-[#e8e1d5]`}>
+      <section className={sectionClass}>
         <div className="mx-auto grid max-w-[56rem] gap-10 sm:grid-cols-2">
           <div>
             <h2 className="text-xl font-semibold text-[#1f1d19]">A good fit if:</h2>
@@ -138,7 +143,7 @@ export default function Home() {
           </div>
         </div>
       </section>
-      <section className={sectionClass}>
+      <section className={`${sectionClass} bg-[#e8e1d5]`}>
         <div className="mx-auto max-w-[56rem]">
           <h2 className={h2Class}>The first week: one job, built and in use</h2>
           <p className="mt-5 text-lg leading-relaxed text-[#2f2c27]">
@@ -170,7 +175,7 @@ export default function Home() {
           </p>
         </div>
       </section>
-      <section className={`${sectionClass} bg-[#e8e1d5]`}>
+      <section className={sectionClass}>
         <div className="mx-auto max-w-[56rem]">
           <h2 className={h2Class}>Before you ask</h2>
           <dl className="mt-8 space-y-6">
@@ -183,7 +188,7 @@ export default function Home() {
           </dl>
         </div>
       </section>
-      <section className={sectionClass}>
+      <section className={`${sectionClass} bg-[#e8e1d5]`}>
         <div className="mx-auto max-w-[56rem]">
           <h2 className={h2Class}>Start with a free teardown</h2>
           <p className="mt-5 text-lg leading-relaxed text-[#2f2c27]">
