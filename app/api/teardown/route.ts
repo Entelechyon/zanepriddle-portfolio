@@ -10,7 +10,7 @@ const FIELDS = {
 } as const;
 
 type Field = keyof typeof FIELDS;
-type TeardownRequest = Record<Field, string>;
+type TeardownRequest = Record<Field, string> & { updates: boolean };
 
 const MAX_LENGTH = 2000;
 
@@ -24,6 +24,8 @@ function parse(body: unknown): TeardownRequest | null {
     out[key] = value.trim();
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(out.email)) return null;
+  // Optional, unticked by default: only an explicit tick counts as consent to the list.
+  out.updates = input.updates === "yes";
   return out;
 }
 
@@ -82,17 +84,49 @@ If you'd like a sharper teardown, reply to this email with a line or two on any 
 
 A quick screen recording of you doing the task (Loom or your phone is fine) helps more than anything you could write.
 
-You haven't been added to a mailing list. This is a one-off reply to your request.
-
-Zane Priddle
+${
+    req.updates
+      ? "You also asked for the occasional note on systems that save time, so you're on my list. Every email has an unsubscribe link.\n\n"
+      : ""
+  }Zane Priddle
 zanepriddle.com`;
+}
+
+async function kit(apiKey: string, path: string, init: RequestInit = {}) {
+  const res = await fetch(`https://api.kit.com/v4${path}`, {
+    ...init,
+    headers: { "X-Kit-Api-Key": apiKey, "Content-Type": "application/json", Accept: "application/json" },
+  });
+  if (!res.ok) throw new Error(`Kit responded ${res.status} on ${path}: ${await res.text()}`);
+  return res.json();
+}
+
+// Adds someone who ticked the box to Kit, tagged so Zane can see where they came from.
+async function addToList(req: TeardownRequest) {
+  const apiKey = process.env.KIT_API_KEY;
+  const tagName = process.env.KIT_TAG_NAME || "teardown-optin";
+  if (!apiKey) {
+    console.log(`Mailing list opt-in (no KIT_API_KEY set): ${req.email}`);
+    return;
+  }
+  const { subscriber } = await kit(apiKey, "/subscribers", {
+    method: "POST",
+    body: JSON.stringify({ email_address: req.email, first_name: req.name.split(/\s+/)[0] }),
+  });
+  const { tags } = await kit(apiKey, "/tags?per_page=1000");
+  let tag = (tags as { id: number; name: string }[]).find((t) => t.name === tagName);
+  if (!tag) {
+    tag = (await kit(apiKey, "/tags", { method: "POST", body: JSON.stringify({ name: tagName }) })).tag;
+  }
+  await kit(apiKey, `/tags/${tag!.id}/subscribers/${subscriber.id}`, { method: "POST", body: "{}" });
 }
 
 async function sendEmails(req: TeardownRequest) {
   const apiKey = process.env.RESEND_API_KEY;
   const to = process.env.TEARDOWN_TO_EMAIL || "zane@zanepriddle.com";
   const from = process.env.TEARDOWN_FROM_EMAIL || "Zane Priddle <zane@zanepriddle.com>";
-  const text = (Object.keys(FIELDS) as Field[]).map((k) => `${FIELDS[k]}:\n${req[k]}`).join("\n\n");
+  const text = (Object.keys(FIELDS) as Field[]).map((k) => `${FIELDS[k]}:\n${req[k]}`).join("\n\n")
+    + `\n\nMailing list:\n${req.updates ? "Yes, ticked the box" : "No"}`;
 
   if (!apiKey) {
     // No delivery configured yet (e.g. preview deployments). Log so nothing is silently lost.
@@ -142,6 +176,15 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error("Teardown delivery failed", err);
     return NextResponse.json({ error: "Your request didn’t go through." }, { status: 502 });
+  }
+
+  // A list failure doesn't fail the request: Zane's notification already says they opted in.
+  if (req.updates) {
+    try {
+      await addToList(req);
+    } catch (err) {
+      console.error("Mailing list opt-in failed", err);
+    }
   }
   return NextResponse.json({ ok: true });
 }

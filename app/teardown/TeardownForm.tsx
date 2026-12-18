@@ -64,6 +64,17 @@ export default function TeardownForm() {
         Where new customers come from today
         <textarea name="source" required rows={2} className={inputClass} />
       </label>
+      <label className="flex items-start gap-3 text-base text-[#1f1d19]">
+        <input
+          type="checkbox"
+          name="updates"
+          value="yes"
+          className="mt-1 h-5 w-5 shrink-0 accent-[#a7482f]"
+        />
+        <span>
+          Send me the occasional note on systems that save time. Optional, and you can unsubscribe any time.
+        </span>
+      </label>
       {/* Spam trap: hidden from people, filled in by bots. */}
       <input type="text" name="company" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
       {error && (
