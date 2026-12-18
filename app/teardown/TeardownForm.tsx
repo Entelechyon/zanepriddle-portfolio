@@ -1,0 +1,83 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+const inputClass =
+  "mt-2 w-full rounded-lg border border-[#25231f]/25 bg-[#fbf8f2] px-4 py-3 text-base text-[#1f1d19] focus:border-[#a7482f] focus:outline-none";
+const labelClass = "block text-base font-medium text-[#1f1d19]";
+
+export default function TeardownForm() {
+  const router = useRouter();
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSending(true);
+    setError(null);
+    const data = Object.fromEntries(new FormData(event.currentTarget));
+    try {
+      const res = await fetch("/api/teardown", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || "Something went wrong.");
+      }
+      router.push("/thanks");
+    } catch (err) {
+      setError(
+        `${err instanceof Error ? err.message : "Something went wrong."} You can also email zane@zanepriddle.com.`,
+      );
+      setSending(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="mt-10 space-y-7">
+      <div className="grid gap-7 sm:grid-cols-2">
+        <label className={labelClass}>
+          Your name
+          <input name="name" required autoComplete="name" className={inputClass} />
+        </label>
+        <label className={labelClass}>
+          Your email
+          <input name="email" type="email" required autoComplete="email" className={inputClass} />
+        </label>
+      </div>
+      <label className={labelClass}>
+        Your website
+        <input name="website" required placeholder="example.com" autoComplete="url" className={inputClass} />
+      </label>
+      <label className={labelClass}>
+        What you sell, and roughly to whom
+        <textarea name="sell" required rows={2} className={inputClass} />
+      </label>
+      <label className={labelClass}>
+        The one task that eats the most hours each week
+        <textarea name="task" required rows={2} className={inputClass} />
+      </label>
+      <label className={labelClass}>
+        Where new customers come from today
+        <textarea name="source" required rows={2} className={inputClass} />
+      </label>
+      {/* Spam trap: hidden from people, filled in by bots. */}
+      <input type="text" name="company" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
+      {error && (
+        <p role="alert" className="text-base text-[#a7482f]">
+          {error}
+        </p>
+      )}
+      <button
+        type="submit"
+        disabled={sending}
+        className="rounded-full bg-[#a7482f] px-8 py-4 text-lg font-semibold text-[#fbf8f2] transition-colors hover:bg-[#25231f] disabled:opacity-60"
+      >
+        {sending ? "Sending…" : "Send my request"}
+      </button>
+    </form>
+  );
+}
