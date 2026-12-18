@@ -27,7 +27,34 @@ function parse(body: unknown): TeardownRequest | null {
   return out;
 }
 
-async function sendEmail(req: TeardownRequest) {
+async function resend(apiKey: string, payload: Record<string, unknown>) {
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(`Resend responded ${res.status}: ${await res.text()}`);
+}
+
+function confirmationText(req: TeardownRequest) {
+  const firstName = req.name.split(/\s+/)[0];
+  return `Hi ${firstName},
+
+Thanks for sending your teardown request. I've got it, and here's what happens next:
+
+1. I read every request. Within 2 working days, I'll email to say whether I can help and which week your teardown is in.
+2. That week, you'll get a five-minute video: the one fix I'd make first, and one question for you.
+3. If you want it built, reply and we'll book your first week. If not, keep the video and use it.
+
+This is a one-off reply to your request. You haven't been added to any mailing list.
+
+If anything changes in the meantime, just reply to this email.
+
+Zane Priddle
+zanepriddle.com`;
+}
+
+async function sendEmails(req: TeardownRequest) {
   const apiKey = process.env.RESEND_API_KEY;
   const to = process.env.TEARDOWN_TO_EMAIL || "zane@zanepriddle.com";
   const from = process.env.TEARDOWN_FROM_EMAIL || "Teardown requests <onboarding@resend.dev>";
@@ -39,18 +66,33 @@ async function sendEmail(req: TeardownRequest) {
     return;
   }
 
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from,
-      to: [to],
-      reply_to: req.email,
-      subject: `Teardown request: ${req.name} (${req.website})`,
-      text,
-    }),
+  // 1. Notify Zane. This must succeed, or the request is reported as failed.
+  await resend(apiKey, {
+    from,
+    to: [to],
+    reply_to: req.email,
+    subject: `Teardown request: ${req.name} (${req.website})`,
+    text,
   });
-  if (!res.ok) throw new Error(`Resend responded ${res.status}: ${await res.text()}`);
+
+  // 2. Confirm to the enquirer. Resend's shared test sender can only mail the account
+  // owner, so this waits until TEARDOWN_FROM_EMAIL is on the verified zanepriddle.com domain.
+  // A failure here is logged but doesn't fail the request: Zane already has it.
+  if (from.includes("resend.dev")) {
+    console.log("Confirmation email skipped: TEARDOWN_FROM_EMAIL is not on a verified domain.");
+    return;
+  }
+  try {
+    await resend(apiKey, {
+      from,
+      to: [req.email],
+      reply_to: to,
+      subject: "Got your teardown request",
+      text: confirmationText(req),
+    });
+  } catch (err) {
+    console.error("Confirmation email failed", err);
+  }
 }
 
 export async function POST(request: Request) {
@@ -67,7 +109,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    await sendEmail(req);
+    await sendEmails(req);
   } catch (err) {
     console.error("Teardown delivery failed", err);
     return NextResponse.json({ error: "Your request didn’t go through." }, { status: 502 });

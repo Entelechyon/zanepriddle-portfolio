@@ -6,11 +6,11 @@ One-page site for Built-In Growth: the promise, the paid first week, what gets b
 
 ## Form delivery
 
-`POST /api/teardown` emails each request through [Resend](https://resend.com). Set these in Vercel:
+`POST /api/teardown` emails each request to Zane through [Resend](https://resend.com), then sends the enquirer a one-off confirmation (no list, replies go to Zane). The confirmation only sends once `TEARDOWN_FROM_EMAIL` is on the verified zanepriddle.com domain. Set these in Vercel:
 
 - `RESEND_API_KEY` (required to deliver; without it, requests are only logged)
 - `TEARDOWN_TO_EMAIL` (default `zane@zanepriddle.com`)
-- `TEARDOWN_FROM_EMAIL` (default Resend's test sender; use an address on a verified domain)
+- `TEARDOWN_FROM_EMAIL` (default Resend's test sender; set to e.g. `Zane Priddle <zane@zanepriddle.com>` once zanepriddle.com is verified in Resend)
 
 The first-week prices are `FOUNDING_PRICE` (first five clients) and `FIRST_WEEK_PRICE` in `app/page.tsx`. The demo video slot is a placeholder in the same file.
 
