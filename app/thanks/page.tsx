@@ -13,7 +13,7 @@ export default function ThanksPage() {
       <section className="px-5 py-16 sm:px-8 sm:py-24 lg:px-10">
         <div className="mx-auto max-w-[40rem]">
           <h1 className="text-[clamp(2rem,5vw,3rem)] font-semibold leading-[1.05] tracking-[-0.04em] text-[#1f1d19]">
-            Thanks, you’re on the list.
+            Thanks, I’ve got your request.
           </h1>
           <p className="mt-6 text-lg text-[#3d3932]">Here’s what happens next:</p>
           <ol className="mt-4 list-decimal space-y-3 pl-6 text-lg leading-relaxed text-[#2f2c27]">

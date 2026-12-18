@@ -36,7 +36,16 @@ async function resend(apiKey: string, payload: Record<string, unknown>) {
   if (!res.ok) throw new Error(`Resend responded ${res.status}: ${await res.text()}`);
 }
 
+// Victorian and national public holidays (Business Victoria lists). Update each year.
+// The 2027 AFL Grand Final Friday isn't set yet: add it once announced.
+const PUBLIC_HOLIDAYS = new Set([
+  "2026-12-25", "2026-12-28",
+  "2027-01-01", "2027-01-26", "2027-03-08", "2027-03-26", "2027-03-29",
+  "2027-06-14", "2027-11-02", "2027-12-27", "2027-12-28",
+]);
+
 // The date two working days from now, in Zane's time zone, e.g. "Monday 21 December".
+// Skips weekends and public holidays.
 function replyByDate(now = new Date()) {
   const tz = "Australia/Melbourne";
   const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" })
@@ -48,7 +57,7 @@ function replyByDate(now = new Date()) {
   while (added < 2) {
     date.setUTCDate(date.getUTCDate() + 1);
     const day = date.getUTCDay();
-    if (day !== 0 && day !== 6) added++;
+    if (day !== 0 && day !== 6 && !PUBLIC_HOLIDAYS.has(date.toISOString().slice(0, 10))) added++;
   }
   return new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(date);
 }
