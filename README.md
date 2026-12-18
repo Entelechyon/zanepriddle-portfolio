@@ -2,7 +2,17 @@
 
 Personal website for Zane Priddle, based in Melbourne, Australia.
 
-The site presents a short introduction, a current area of investigation and direct contact details. Its public positioning covers practical digital projects across software, publishing systems and commercial operations without presenting services or availability.
+One-page site for Built-In Growth: the promise, how it works, who it's for, and one button to a short free-teardown request form, followed by a thank-you page.
+
+## Form delivery
+
+`POST /api/teardown` emails each request through [Resend](https://resend.com). Set these in Vercel:
+
+- `RESEND_API_KEY` (required to deliver; without it, requests are only logged)
+- `TEARDOWN_TO_EMAIL` (default `zane@zanepriddle.com`)
+- `TEARDOWN_FROM_EMAIL` (default Resend's test sender; use an address on a verified domain)
+
+The first-week price is a placeholder: `FIRST_WEEK_PRICE` in `app/page.tsx`.
 
 ## Stack
 
@@ -42,7 +52,11 @@ git diff --check
 ```text
 app/
   layout.tsx                 Root metadata and shared layout
-  page.tsx                   Homepage
+  page.tsx                   Homepage (Built-In Growth)
+  teardown/                  Teardown request form
+  thanks/                    Thank-you page
+  api/teardown/route.ts      Form handler (Resend email)
+  components/SiteFrame.tsx   Shared header and footer
   StructuredData.tsx         Person JSON-LD
   robots.ts                  Crawler rules
   sitemap.ts                 Public sitemap

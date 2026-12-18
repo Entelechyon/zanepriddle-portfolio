@@ -14,9 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Zane Priddle — Software, publishing systems and digital projects",
+  title: "Built-In Growth | Zane Priddle",
   description:
-    "Zane Priddle is based in Melbourne and works on practical digital projects across software, publishing and commercial operations.",
+    "I build the systems that bring work in and run it, so you make more money with less manual effort. Start with a free teardown.",
   applicationName: "Zane Priddle",
   authors: [{ name: "Zane Priddle", url: "https://zanepriddle.com" }],
   creator: "Zane Priddle",
@@ -29,16 +29,16 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_AU",
     url: "https://zanepriddle.com",
-    title: "Zane Priddle — Software, publishing systems and digital projects",
+    title: "Built-In Growth | Zane Priddle",
     description:
-      "Zane Priddle is based in Melbourne and works on practical digital projects across software, publishing and commercial operations.",
+      "I build the systems that bring work in and run it, so you make more money with less manual effort. Start with a free teardown.",
     siteName: "Zane Priddle",
   },
   twitter: {
     card: "summary",
-    title: "Zane Priddle — Software, publishing systems and digital projects",
+    title: "Built-In Growth | Zane Priddle",
     description:
-      "Zane Priddle is based in Melbourne and works on practical digital projects across software, publishing and commercial operations.",
+      "I build the systems that bring work in and run it, so you make more money with less manual effort. Start with a free teardown.",
   },
   robots: {
     index: true,
