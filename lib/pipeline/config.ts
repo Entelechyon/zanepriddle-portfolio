@@ -1,6 +1,6 @@
 export const pipeline = {
   timeZone: "Australia/Melbourne",
-  weeklyCap: 3,
+  weeklyCap: 5,
   decisionDays: 7,
   questionnaireDays: 30,
   fit: {

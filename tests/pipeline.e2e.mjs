@@ -146,16 +146,16 @@ try {
   await admin.getByRole("button", { name: "Mark call booked" }).click();
   await admin.getByText("Call marked booked.").waitFor();
 
-  // Three parallel acceptances with one slot already occupied: only two fit this week.
-  const extra = [data(1), data(2), data(3), data(4, { task: "triage unavailable" })];
+  // Five parallel acceptances with one slot already occupied: four fill the first week and one rolls over.
+  const extra = [data(1), data(2), data(3), data(4), data(5), data(6, { task: "triage unavailable" })];
   for (const item of extra) assert.equal((await submit(item)).status, 200);
   assert.equal((await submit(extra[0])).status, 200);
   assert.equal((await allMail()).filter((m) => m.key.startsWith(`pipeline/${extra[0].requestId}/`)).length, 2);
   assert.equal((await submit({ ...extra[0], task: "Conflicting submission" })).status, 409);
   assert.equal((await submit(data("non-test", { email: "not-a-test@example.com" }))).status, 400);
-  await eventually(async () => (await row(extra[3].requestId)).triage_state === "failed");
+  await eventually(async () => (await row(extra[5].requestId)).triage_state === "failed");
 
-  const tabs = await Promise.all(extra.slice(0, 3).map(() => admin.context().newPage()));
+  const tabs = await Promise.all(extra.slice(0, 5).map(() => admin.context().newPage()));
   await Promise.all(tabs.map(async (tab, i) => {
     const alert = await byKind(extra[i].requestId, "alert");
     await tab.goto(lookupLink(alert.payload.text, "Accept: "));
@@ -163,8 +163,8 @@ try {
     await tab.getByText("Decision saved and email accepted by Resend.").waitFor();
   }));
   const cap = await db.query("SELECT teardown_week::text AS week, count(*)::int AS n FROM teardown_entries WHERE teardown_week IS NOT NULL GROUP BY teardown_week ORDER BY teardown_week");
-  assert.deepEqual(cap.rows.map((r) => r.n), [3, 1]);
-  const final = extra[3];
+  assert.deepEqual(cap.rows.map((r) => r.n), [5, 1]);
+  const final = extra[5];
   await admin.goto(lookupLink((await byKind(final.requestId, "alert")).payload.text, "Not a fit: "));
   await admin.getByRole("button", { name: "Confirm not a fit" }).click();
   await admin.getByText("Decision saved and email accepted by Resend.").waitFor();
