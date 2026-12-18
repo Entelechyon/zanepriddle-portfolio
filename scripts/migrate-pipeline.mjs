@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import pg from "pg";
 
 if (process.argv[2] !== "--apply" || !process.env.DATABASE_URL) {
@@ -8,7 +8,10 @@ if (process.argv[2] !== "--apply" || !process.env.DATABASE_URL) {
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 });
 await client.connect();
 try {
-  await client.query(await readFile(new URL("../db/migrations/001-client-pipeline.sql", import.meta.url), "utf8"));
+  const dir = new URL("../db/migrations/", import.meta.url);
+  for (const name of (await readdir(dir)).filter((name) => /^\d+-.*\.sql$/.test(name)).sort()) {
+    await client.query(await readFile(new URL(name, dir), "utf8"));
+  }
   console.log("Client pipeline schema applied.");
 } finally {
   await client.end();

@@ -42,7 +42,7 @@ const data = (i, other = {}) => ({
 const submit = (item) => fetch(base + "/api/teardown", {
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(item),
 });
-async function start(ai = true) {
+async function start(ai = true, booking = "https://cal.example.test/fake") {
   logs = "";
   server = spawn(process.execPath, ["--import", "./tests/provider-stub.mjs",
     "./node_modules/next/dist/bin/next", useBuild ? "start" : "dev",
@@ -51,7 +51,7 @@ async function start(ai = true) {
       DATABASE_URL: dbUrl.href, RESEND_API_KEY: "local-stub", KIT_API_KEY: "must-not-be-called",
       ANTHROPIC_API_KEY: ai ? "local-stub" : "", PIPELINE_EMAIL_MODE: "test", PIPELINE_TEST_ORIGIN: base,
       PIPELINE_TEST_LOG: log, PIPELINE_ADMIN_PASSWORD: password, PIPELINE_SIGNING_SECRET: signingSecret,
-      CALCOM_BOOKING_URL: "https://cal.example.test/fake" },
+      CALCOM_BOOKING_URL: booking },
     stdio: ["ignore", "pipe", "pipe"],
   });
   for (const stream of [server.stdout, server.stderr]) stream.on("data", (chunk) => { logs += chunk; });
@@ -75,6 +75,7 @@ try {
   assert.equal((await db.query("SELECT to_regclass('teardown_entries') AS existing")).rows[0].existing, null,
     "Refusing to reuse an existing pipeline table. Create a fresh pipeline_test database.");
   await db.query(await readFile("db/migrations/001-client-pipeline.sql", "utf8"));
+  await db.query(await readFile("db/migrations/002-mail-payload-fingerprint.sql", "utf8"));
   await start();
   browser = await chromium.launch({ executablePath: process.env.PIPELINE_TEST_CHROMIUM || undefined, args: ["--no-sandbox"] });
   const anon = await (await browser.newContext()).newPage();
@@ -136,6 +137,19 @@ try {
     throw e;
   }
   assert.equal((await row(entryId)).status, "Teardown queued");
+  const attempts = async () => (await events()).filter((event) =>
+    event.type === "resend-attempt" && event.key === `pipeline/${entryId}/teardown`).length;
+  assert.equal(await attempts(), 1);
+  await stop();
+  await start(true, "https://cal.example.test/changed");
+  await admin.goto(base + "/admin/pipeline");
+  await admin.getByRole("button", { name: "Retry teardown" }).click();
+  await admin.getByText(/Email details changed or original details are unavailable/).waitFor();
+  assert.equal(await attempts(), 1, "A changed message must not reach Resend");
+  assert.equal((await row(entryId)).status, "Teardown queued");
+  await stop();
+  await start();
+  await admin.goto(base + "/admin/pipeline");
   await admin.getByRole("button", { name: "Retry teardown" }).click();
   await admin.getByText("Email accepted by Resend.", { exact: true }).waitFor();
   assert.equal((await row(entryId)).status, "Teardown sent");
@@ -189,7 +203,7 @@ try {
   await eventually(async () => (await row(noAi.requestId)).triage_state === "skipped");
   assert.ok(await byKind(noAi.requestId, "confirmation"));
   assert.equal((await events()).filter((event) => event.type === "forbidden-kit").length, 0);
-  console.log("PASS: browser intake and triage, scanner-safe accept, questionnaire, video retry without duplicates, booked status, capacity race, decline, signed-link expiry/tampering, duplicate form, and optional AI.");
+  console.log("PASS: browser intake and triage, scanner-safe accept, questionnaire, changed email held, video retry without duplicates, booked status, capacity race, decline, signed-link expiry/tampering, duplicate form, and optional AI.");
 } catch (error) {
   console.error(logs);
   throw error;

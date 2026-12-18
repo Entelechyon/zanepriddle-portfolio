@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { db, transaction } from "./db";
 import { pipeline } from "./config";
 import { replyDue } from "./dates";
@@ -83,21 +84,31 @@ export async function deliver(entryId: string, kind: MailKind): Promise<boolean>
     return false;
   }
 
+  const body = JSON.stringify(message);
+  const payloadHash = createHash("sha256").update(body).digest("hex");
+
   // Resend's idempotency keys live for 24 hours. Stop at 23h of uncertainty;
   // don't blindly send again after that. The lease prevents parallel dispatch.
   const claim = await db().query(`
     UPDATE teardown_mail SET first_attempt_at=COALESCE(first_attempt_at,now()), lease_until=now()+interval '1 minute',
+      payload_sha256=COALESCE(payload_sha256,$3),
       last_error='Attempt awaiting provider confirmation'
     WHERE entry_id=$1 AND kind=$2 AND sent_at IS NULL
       AND (kind<>'confirmation' OR EXISTS (SELECT 1 FROM teardown_mail alert WHERE alert.entry_id=$1 AND alert.kind='alert' AND alert.sent_at IS NOT NULL))
       AND (kind='alert' OR EXISTS (SELECT 1 FROM teardown_entries WHERE id=$1 AND contact_stopped_at IS NULL))
       AND (lease_until IS NULL OR lease_until < now())
       AND (first_attempt_at IS NULL OR first_attempt_at > now()-interval '23 hours')
+      AND (first_attempt_at IS NULL OR payload_sha256=$3)
     RETURNING kind
-  `, [entryId, kind]);
+  `, [entryId, kind, payloadHash]);
   if (!claim.rowCount) {
     await db().query(`UPDATE teardown_mail SET last_error='Retry window closed; verify in Resend before acting'
       WHERE entry_id=$1 AND kind=$2 AND sent_at IS NULL AND first_attempt_at <= now()-interval '23 hours'`, [entryId, kind]);
+    await db().query(`UPDATE teardown_mail SET last_error='Email details changed or original details are unavailable; verify in Resend before acting'
+      WHERE entry_id=$1 AND kind=$2 AND sent_at IS NULL
+        AND (lease_until IS NULL OR lease_until < now())
+        AND first_attempt_at > now()-interval '23 hours'
+        AND payload_sha256 IS DISTINCT FROM $3`, [entryId, kind, payloadHash]);
     return false;
   }
   let providerId: string;
@@ -105,7 +116,7 @@ export async function deliver(entryId: string, kind: MailKind): Promise<boolean>
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `pipeline/${entryId}/${kind}` },
-      body: JSON.stringify(message),
+      body,
       signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) {
