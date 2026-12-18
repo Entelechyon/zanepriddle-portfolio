@@ -104,18 +104,12 @@ export default function Home() {
         </div>
       </section>
       <section className={sectionClass}>
-        <div className="mx-auto grid max-w-[56rem] items-start gap-8 sm:grid-cols-[10rem_1fr]">
-          {/* Placeholder until Zane's photo is added (put it in /public and swap this div for an <Image>). */}
-          <div className="flex aspect-square w-40 items-center justify-center rounded-2xl border-2 border-dashed border-[#25231f]/30 bg-[#fbf8f2] p-3 text-center">
-            <p className="font-mono text-xs text-[#625e55]">[PHOTO]</p>
-          </div>
+        <div className="mx-auto max-w-[56rem]">
           <div>
             <h2 className={h2Class}>Who I am</h2>
             <p className="mt-4 text-lg leading-relaxed text-[#2f2c27]">
-              I’m Zane, based in Melbourne.{" "}
-              <mark className="rounded bg-[#f3d36b] px-1.5 py-0.5 font-mono text-[0.85em] text-[#1f1d19]">
-                [CREDENTIALS: one or two true lines on what you’ve built and for whom]
-              </mark>
+              I’m Zane, based in Melbourne. I built Editorial Desk, a working publishing system,
+              and Placement Desk, and designed the operating system for an energy business.
             </p>
             <p className="mt-4 text-lg leading-relaxed text-[#2f2c27]">
               I work the way a forward-deployed engineer does: inside your business, building while
