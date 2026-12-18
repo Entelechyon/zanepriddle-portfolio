@@ -35,6 +35,21 @@ const notAFit = [
   "You need a large platform rebuild rather than a working system in a week",
 ];
 
+const questions = [
+  {
+    q: "Who owns what you build?",
+    a: "You do. It’s built in your own accounts and stays yours whether or not we keep working together.",
+  },
+  {
+    q: "Will it work with the tools I already use?",
+    a: "Usually, yes. I build around the tools your team already uses, and I’ll tell you up front if something needs to change.",
+  },
+  {
+    q: "What does the retainer cost, and can I stop?",
+    a: "It’s priced once we both know what’s worth running, and you can stop at any time.",
+  },
+];
+
 const ctaClass =
   "inline-block rounded-full bg-[#a7482f] px-8 py-4 text-lg font-semibold text-[#fbf8f2] transition-colors hover:bg-[#25231f]";
 
@@ -66,31 +81,6 @@ export default function Home() {
 
       <section className={sectionClass}>
         <div className="mx-auto max-w-[56rem]">
-          <h2 className={h2Class}>The first week: {FOUNDING_PRICE}, fixed price</h2>
-          <p className="mt-5 text-lg leading-relaxed text-[#2f2c27]">
-            One week working beside your team, ending with a system you’re already using.
-          </p>
-          <p className="mt-3 text-base leading-relaxed text-[#625e55]">
-            {FOUNDING_PRICE} is the founding price for my first five clients. After that, the first
-            week is {FIRST_WEEK_PRICE}.
-          </p>
-          <ol className="mt-8 space-y-5">
-            {loop.map((step, i) => (
-              <li key={step} className="grid grid-cols-[2.5rem_1fr] gap-2">
-                <span className="font-mono text-lg text-[#a7482f]">{i + 1}</span>
-                <p className="text-lg leading-relaxed text-[#2f2c27]">{step}</p>
-              </li>
-            ))}
-          </ol>
-          <p className="mt-8 text-base leading-relaxed text-[#625e55]">
-            After the first week, we build out whatever’s worth building next. Then I host and
-            improve it on a monthly retainer.
-          </p>
-        </div>
-      </section>
-
-      <section className={`${sectionClass} bg-[#e8e1d5]`}>
-        <div className="mx-auto max-w-[56rem]">
           <h2 className={h2Class}>What I build</h2>
           <div className="mt-8 grid gap-8 sm:grid-cols-2">
             {builds.map((b) => (
@@ -102,8 +92,7 @@ export default function Home() {
           </div>
         </div>
       </section>
-
-      <section className={sectionClass}>
+      <section className={`${sectionClass} bg-[#e8e1d5]`}>
         <div className="mx-auto max-w-[56rem]">
           <h2 className={h2Class}>See one working</h2>
           {/* Placeholder until the demo (made-up data) is recorded. */}
@@ -114,7 +103,27 @@ export default function Home() {
           </div>
         </div>
       </section>
-
+      <section className={sectionClass}>
+        <div className="mx-auto grid max-w-[56rem] items-start gap-8 sm:grid-cols-[10rem_1fr]">
+          {/* Placeholder until Zane's photo is added (put it in /public and swap this div for an <Image>). */}
+          <div className="flex aspect-square w-40 items-center justify-center rounded-2xl border-2 border-dashed border-[#25231f]/30 bg-[#fbf8f2] p-3 text-center">
+            <p className="font-mono text-xs text-[#625e55]">[PHOTO]</p>
+          </div>
+          <div>
+            <h2 className={h2Class}>Who I am</h2>
+            <p className="mt-4 text-lg leading-relaxed text-[#2f2c27]">
+              I’m Zane, based in Melbourne.{" "}
+              <mark className="rounded bg-[#f3d36b] px-1.5 py-0.5 font-mono text-[0.85em] text-[#1f1d19]">
+                [CREDENTIALS: one or two true lines on what you’ve built and for whom]
+              </mark>
+            </p>
+            <p className="mt-4 text-lg leading-relaxed text-[#2f2c27]">
+              I work the way a forward-deployed engineer does: inside your business, building while
+              we talk.
+            </p>
+          </div>
+        </div>
+      </section>
       <section className={`${sectionClass} bg-[#e8e1d5]`}>
         <div className="mx-auto grid max-w-[56rem] gap-10 sm:grid-cols-2">
           <div>
@@ -135,7 +144,51 @@ export default function Home() {
           </div>
         </div>
       </section>
-
+      <section className={sectionClass}>
+        <div className="mx-auto max-w-[56rem]">
+          <h2 className={h2Class}>The first week: one job, built and in use</h2>
+          <p className="mt-5 text-lg leading-relaxed text-[#2f2c27]">
+            One week working beside your team, ending with a system you’re already using.
+          </p>
+          <ol className="mt-8 space-y-5">
+            {loop.map((step, i) => (
+              <li key={step} className="grid grid-cols-[2.5rem_1fr] gap-2">
+                <span className="font-mono text-lg text-[#a7482f]">{i + 1}</span>
+                <p className="text-lg leading-relaxed text-[#2f2c27]">{step}</p>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-10 rounded-2xl border border-[#25231f]/15 bg-[#fbf8f2] p-6 sm:p-8">
+            <p className="text-2xl font-semibold tracking-[-0.02em] text-[#1f1d19]">
+              {FOUNDING_PRICE}, fixed price
+            </p>
+            <p className="mt-2 text-base leading-relaxed text-[#625e55]">
+              {FOUNDING_PRICE} is the founding price for my first five clients. After that, the
+              first week is {FIRST_WEEK_PRICE}.
+            </p>
+            <p className="mt-5 text-lg font-medium leading-relaxed text-[#1f1d19]">
+              If I can’t show you a rough working version on our first call, you don’t pay.
+            </p>
+          </div>
+          <p className="mt-8 text-base leading-relaxed text-[#625e55]">
+            After the first week, we build out whatever’s worth building next. Then I host and
+            improve it on a monthly retainer.
+          </p>
+        </div>
+      </section>
+      <section className={`${sectionClass} bg-[#e8e1d5]`}>
+        <div className="mx-auto max-w-[56rem]">
+          <h2 className={h2Class}>Before you ask</h2>
+          <dl className="mt-8 space-y-6">
+            {questions.map((q) => (
+              <div key={q.q}>
+                <dt className="text-lg font-semibold text-[#1f1d19]">{q.q}</dt>
+                <dd className="mt-1 text-lg leading-relaxed text-[#2f2c27]">{q.a}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
       <section className={sectionClass}>
         <div className="mx-auto max-w-[56rem]">
           <h2 className={h2Class}>Start with a free teardown</h2>
