@@ -109,7 +109,7 @@ export default function Home() {
             <h2 className={h2Class}>Who I am</h2>
             <p className="mt-4 text-lg leading-relaxed text-[#2f2c27]">
               I’m Zane, based in Melbourne. I built Editorial Desk, a working publishing system,
-              and Placement Desk, and designed the operating system for an energy business.
+              and Placement Desk, and designed the operating system for a labour hire business.
             </p>
             <p className="mt-4 text-lg leading-relaxed text-[#2f2c27]">
               I work the way a forward-deployed engineer does: inside your business, building while
