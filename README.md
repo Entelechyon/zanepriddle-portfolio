@@ -6,11 +6,9 @@ One-page site for Built-In Growth: the promise, the paid first week, what gets b
 
 ## Form delivery
 
-`POST /api/teardown` emails each request to Zane through [Resend](https://resend.com), then sends the enquirer a one-off confirmation (no list, replies go to Zane). Set these in Vercel:
+The teardown form saves requests in Postgres, sends the two existing Resend emails, and preserves the independent Kit opt-in. The private workflow is at `/admin/pipeline`.
 
-- `RESEND_API_KEY` (required to deliver; without it, requests are only logged)
-- `TEARDOWN_TO_EMAIL` (default `zane@zanepriddle.com`)
-- `TEARDOWN_FROM_EMAIL` (default `Zane Priddle <zane@zanepriddle.com>`; zanepriddle.com is verified in Resend)
+See [client pipeline setup](docs/client-pipeline.md) for the schema, deployment order, environment variables, copy approval and isolated test procedure.
 
 The first-week prices are `FOUNDING_PRICE` (first five clients) and `FIRST_WEEK_PRICE` in `app/page.tsx`. The demo video slot is a placeholder in the same file.
 
@@ -55,7 +53,7 @@ app/
   page.tsx                   Homepage (Built-In Growth)
   teardown/                  Teardown request form
   thanks/                    Thank-you page
-  api/teardown/route.ts      Form handler (Resend email)
+  api/teardown/route.ts      Intake, persistence and existing email flow
   components/SiteFrame.tsx   Shared header and footer
   StructuredData.tsx         Person JSON-LD
   robots.ts                  Crawler rules

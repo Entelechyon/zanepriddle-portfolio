@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 const inputClass =
   "mt-2 w-full rounded-lg border border-[#25231f]/25 bg-[#fbf8f2] px-4 py-3 text-base text-[#1f1d19] focus:border-[#a7482f] focus:outline-none";
@@ -13,18 +13,23 @@ export default function TeardownForm() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const previous = useRef<{ input: string; id: string } | null>(null);
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSending(true);
     setError(null);
     const data = Object.fromEntries(new FormData(event.currentTarget));
+    const input = JSON.stringify(data);
+    if (previous.current?.input !== input) previous.current = { input, id: crypto.randomUUID() };
     try {
       const res = await fetch("/api/teardown", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        body: JSON.stringify({ ...data, requestId: previous.current.id }),
       });
       if (!res.ok) {
+        if (res.status === 409) previous.current = null;
         const body = await res.json().catch(() => ({}));
         throw new Error(body.error || "Something went wrong.");
       }
