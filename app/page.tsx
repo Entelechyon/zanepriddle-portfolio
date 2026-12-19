@@ -11,7 +11,7 @@ const timeline = [
   { when: "Free", what: "A five-minute video review" },
   { when: "Paid week · first call", what: "A rough working version" },
   { when: "That night", what: "Most agreed changes finished" },
-  { when: "Within two business days", what: "The agreed work I control" },
+  { when: "Within two business days", what: "The rest of the agreed build, done" },
 ];
 
 const loop = [
@@ -72,7 +72,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} className={dark ? "mt-24 bg-ink py-24 text-paper sm:mt-28" : "pt-24 sm:pt-28"}>
+    <section id={id} className={dark ? "mt-14 bg-ink py-16 text-paper sm:mt-28 sm:py-24" : "pt-14 sm:pt-28"}>
       <div className={`${wrap} grid gap-x-12 gap-y-8 lg:grid-cols-[13rem_minmax(0,1fr)]`}>
         <p className={`label self-start border-t-[1.5px] pt-3.5 ${dark ? "border-paper text-orange-soft" : "border-ink"}`}>
           {number ? `${number} / ${label}` : label}
@@ -135,9 +135,9 @@ function JobSheet() {
 export default function Home() {
   return (
     <SiteFrame nav stickyCta>
-      <section className={`${wrap} grid items-center gap-14 pb-20 pt-14 sm:pt-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]`}>
+      <section className={`${wrap} grid items-center gap-10 pb-14 pt-12 sm:gap-14 sm:pb-20 sm:pt-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]`}>
         <div className="min-w-0">
-          <p className="label text-orange-text">Built-In Growth</p>
+          <p className="label text-orange-text">The Built-In Growth System</p>
           <h1 className="display mt-6 text-[clamp(2.75rem,6vw,5.5rem)] !leading-[0.98]">Show me the job that eats your week.</h1>
           <p className="display mt-5 text-[clamp(1.4rem,2.6vw,2.25rem)] !font-bold !leading-[1.25] !tracking-[-0.02em]">
             <span className="mark">I’ll build the system that does&nbsp;it.</span>
@@ -197,7 +197,7 @@ export default function Home() {
       <Section id="build" number="01" label="What I build">
         <h2 className="sr-only">What I build</h2>
         <div className="grid gap-5 md:grid-cols-2">
-          <div className="sheet reveal flex flex-col justify-between gap-14 p-9">
+          <div className="sheet reveal flex flex-col justify-between gap-6 p-6 sm:gap-14 sm:p-9">
             <svg aria-hidden="true" width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="var(--ink)" strokeWidth="2">
               <circle cx="28" cy="28" r="10" />
               <circle cx="28" cy="28" r="22" strokeDasharray="6 7" />
@@ -210,7 +210,7 @@ export default function Home() {
               </p>
             </div>
           </div>
-          <div className="sheet reveal flex flex-col justify-between gap-14 !bg-orange p-9">
+          <div className="sheet reveal flex flex-col justify-between gap-6 !bg-orange p-6 sm:gap-14 sm:p-9">
             <svg aria-hidden="true" width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="var(--ink)" strokeWidth="2" strokeLinecap="round">
               <path d="M4 28h34M28 16l12 12-12 12" />
               <path d="M50 8v40" />
@@ -229,7 +229,7 @@ export default function Home() {
       <Section number="02" label="Who I am">
         <h2 className="sr-only">Who I am</h2>
         <p className="display reveal text-[clamp(1.75rem,3.2vw,2.75rem)] !font-bold !leading-[1.12] !tracking-[-0.03em]">
-          I’m Zane, based in Melbourne. I’ve built over 50 websites, along with membership sites and
+          I’m Zane, based in Melbourne. I’ve built a lot of websites, along with membership sites and
           all sorts of systems behind them.
         </p>
         <div className={`mt-8 grid gap-x-12 gap-y-5 md:grid-cols-2 ${body}`}>
@@ -333,7 +333,7 @@ export default function Home() {
         </dl>
       </Section>
 
-      <section id="review" className={`${wrap} pb-24 pt-24 sm:pt-28`}>
+      <section id="review" className={`${wrap} pb-16 pt-14 sm:pb-24 sm:pt-28`}>
         <div className="sheet !bg-orange p-7 shadow-[12px_12px_0_var(--ink)] sm:p-12 lg:p-[4.5rem]">
           <h2 className="display max-w-[56rem] text-[clamp(2.25rem,5.4vw,5rem)] !leading-[0.95] !tracking-[-0.045em]">
             Start with a free website and workflow&nbsp;review
