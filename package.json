@@ -10,15 +10,18 @@
     "db:migrate": "node scripts/migrate-pipeline.mjs",
     "test:pipeline": "node tests/pipeline.e2e.mjs",
     "test:kit": "node --test tests/kit-optin.test.mjs",
-    "test:live": "node --test tests/live-flow.test.mjs tests/live-workspace.test.mjs",
-    "test:live:e2e": "node tests/live-builds.e2e.mjs && node tests/live-workspace.e2e.mjs"
+    "test:live": "node --test tests/live-flow.test.mjs tests/live-workspace.test.mjs tests/live-call.test.mjs",
+    "test:live:e2e": "node tests/live-builds.e2e.mjs && node tests/live-workspace.e2e.mjs && node tests/live-call.e2e.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "@vercel/blob": "^3.0.0",
     "libsodium-wrappers": "^0.8.4",
     "next": "15.5.24",
     "pg": "8.23.1",
     "react": "19.1.0",
-    "react-dom": "19.1.0"
+    "react-dom": "19.1.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",

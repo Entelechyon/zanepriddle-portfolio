@@ -38,7 +38,7 @@ async function step(entryId: string, name: string, work: () => Promise<string | 
   }
 }
 
-async function source(entryId: string, callAt: Date | null): Promise<WorkspaceSource> {
+export async function source(entryId: string, callAt: Date | null): Promise<WorkspaceSource> {
   const entry = await getEntry(entryId);
   if (!entry) throw new Error("No such entry");
   return {

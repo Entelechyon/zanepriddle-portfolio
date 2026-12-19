@@ -22,6 +22,14 @@ export const live = {
   siteOrigin: () => env("LIVE_SITE_ORIGIN") || "https://zanepriddle.com",
   calcomSecret: () => env("CALCOM_WEBHOOK_SECRET"),
   cronSecret: () => env("LIVE_CRON_SECRET"),
+  // Recall.ai notetaker for the live call (see delivery/WORKSPACE_RUNBOOK.md).
+  recallApiKey: () => env("RECALL_API_KEY"),
+  recallApi: () => env("RECALL_API") || `https://${env("RECALL_REGION") || "us-west-2"}.recall.ai`,
+  recallWebhookSecret: () => env("RECALL_WEBHOOK_SECRET"),
+  // The running draft during the call.
+  draftModel: () => env("LIVE_DRAFT_MODEL") || "claude-opus-5-5",
+  draftSeconds: () => Math.max(20, Number(env("LIVE_DRAFT_SECONDS")) || 45),
+  transcriptDays: () => Math.max(1, Number(env("LIVE_TRANSCRIPT_DAYS")) || 30),
   ntfyTopic: () => env("NTFY_TOPIC"),
   ntfyServer: () => env("NTFY_SERVER") || "https://ntfy.sh",
 };

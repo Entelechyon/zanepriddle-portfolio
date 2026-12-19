@@ -131,3 +131,21 @@ export async function lastVerify(repo: string): Promise<{ conclusion: string | n
   const run = runs.workflow_runs[0];
   return run ? { conclusion: run.conclusion, url: run.html_url } : null;
 }
+
+/** Commits several files to main in one commit (git data API). Returns the new commit's sha. */
+export async function commitFiles(repo: string, files: Record<string, string>, message: string): Promise<string> {
+  if (!repoPattern.test(repo)) throw new Error("Bad repo name");
+  const ref = (await gh(`/repos/${repo}/git/ref/heads/main`)) as { object: { sha: string } };
+  const parent = (await gh(`/repos/${repo}/git/commits/${ref.object.sha}`)) as { tree: { sha: string } };
+  const tree = (await gh(`/repos/${repo}/git/trees`, {
+    method: "POST",
+    body: { base_tree: parent.tree.sha, tree: Object.entries(files).map(([path, content]) => ({ path, mode: "100644", type: "blob", content })) },
+  })) as { sha: string };
+  const commit = (await gh(`/repos/${repo}/git/commits`, {
+    method: "POST",
+    body: { message, tree: tree.sha, parents: [ref.object.sha] },
+  })) as { sha: string };
+  // Not forced: if main moved since we read it, this fails and Zane presses Confirm again.
+  await gh(`/repos/${repo}/git/refs/heads/main`, { method: "PATCH", body: { sha: commit.sha, force: false } });
+  return commit.sha;
+}

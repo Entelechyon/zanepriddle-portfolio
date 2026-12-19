@@ -59,6 +59,7 @@ export function WorkspacePanel({ entry, workspace }: { entry: Entry; workspace?:
     {ws?.repo && <p className="text-sm">
       <a className="underline" href={`https://github.com/${ws.repo}`} target="_blank" rel="noreferrer">Open repo</a>
       {ws.preview_alias && <> · <a className="underline" href={`https://${ws.preview_alias}`} target="_blank" rel="noreferrer">Pinned preview</a></>}
+      {" · "}<a className="font-semibold underline" href={`/admin/pipeline/live/${entry.id}`}>Open live call page</a>
     </p>}
     {ws?.readiness && <div className="text-sm">
       <p><strong>Readiness check</strong>{ws.readiness_at && <> · {melbourneLabel(ws.readiness_at)}</>}</p>

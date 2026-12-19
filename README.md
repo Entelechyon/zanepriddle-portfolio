@@ -18,9 +18,10 @@ Switched off unless `LIVE_CALL_MODE=on`; with it off the site behaves exactly as
 
 - **Workspace on booking:** a Cal.com booking (`POST /api/live/calcom`) or "Mark call booked" makes the client's private repo from the starter template, a Vercel preview project, the build secrets, and a research briefing with a draft job sheet. Business facts only: no names or emails go into the repo.
 - **Readiness check:** every 15 minutes `.github/workflows/live-readiness.yml` calls `POST /api/live/readiness`, which checks each call starting in 20 to 50 minutes and sends the result to your phone.
+- **Live call page** (`/admin/pipeline/live/<id>`): Recall notetaker that records only after consent, transcript into a running draft (Claude), paste fallback, Confirm & Build (freezes the scope in the client repo and starts the build), proposed changes. Call video and transcript are kept in a private Vercel Blob store and the database for 30 days, longer only if the client agrees.
 - **Build reports:** each client repo's Build workflow reports every attempt to `POST /api/live/build-callback`, signed with `LIVE_CALLBACK_SECRET`. A failed attempt is retried up to 3 times; a pass, a give-up or a deploy problem goes to your phone through ntfy.
 
-`npm run test:live` runs the unit checks; `npm run test:live:e2e` runs the report loop and the workspace flow against a local Postgres with GitHub, Vercel, Anthropic and ntfy stubbed. Migrations 003, 004 and 005 are additive.
+`npm run test:live` runs the unit checks; `npm run test:live:e2e` runs the report loop, the workspace flow and the live call page (in a browser) against a local Postgres with GitHub, Vercel, Recall, Anthropic and ntfy stubbed. Migrations 003 to 006 are additive.
 
 The first-week prices are `FOUNDING_PRICE` (first five clients) and `FIRST_WEEK_PRICE` in `app/page.tsx`. The demo video slot is a placeholder in the same file.
 
