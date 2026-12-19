@@ -5,8 +5,8 @@ import { httpsUrl } from "@/lib/pipeline/input";
 import type { Entry } from "@/lib/pipeline/store";
 import { manageDelivery } from "./delivery-actions";
 
-const button = "rounded border border-stone-500 px-3 py-2 hover:bg-stone-100";
-const link = "inline-block rounded border border-stone-500 px-3 py-2 underline hover:bg-stone-100";
+const button = "btn btn-ghost btn-sm";
+const link = "btn btn-ghost btn-sm underline underline-offset-4";
 
 export const deliveryResults: Record<string, string> = {
   "bad-payment-link": "Paste a valid HTTPS Stripe payment link.",
@@ -40,13 +40,13 @@ export function DeliveryControls({ entry }: { entry: Entry }) {
   const paymentDue = entry.payment_link_sent_at ? plusDays(today(entry.payment_link_sent_at), paymentDays) : null;
   const paymentLate = !!paymentDue && !entry.paid_at && paymentDue < today();
 
-  return <section className="space-y-3 border-t border-stone-200 pt-3">
+  return <section className="space-y-3 border-t-[1.5px] border-rule pt-3">
     <h4 className="font-semibold">Delivery</h4>
     <ul className="text-sm">
       {entry.prototype_at && <li>Prototype shown: {melbourneDay(entry.prototype_at)}
         {entry.week_ends && <> · week ends {dateLabel(entry.week_ends)}</>}</li>}
       {entry.payment_link && <li>Payment link: {entry.payment_link}</li>}
-      {paymentDue && <li className={paymentLate ? "font-semibold text-red-800" : ""}>
+      {paymentDue && <li className={paymentLate ? "font-semibold text-orange-text" : ""}>
         {entry.paid_at ? `Paid ${melbourneDay(entry.paid_at)}` : `${paymentLate ? "Payment overdue" : "Payment due"}: ${dateLabel(paymentDue)}`}</li>}
       {entry.week_done_at && <li>Friday: {entry.friday_outcome ?? "done"} ({melbourneDay(entry.week_done_at)})
         {entry.defects_until && <> · defect fixes until {dateLabel(entry.defects_until)}</>}</li>}
@@ -72,7 +72,7 @@ export function DeliveryControls({ entry }: { entry: Entry }) {
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="op" value="payment-link" />
           <label className="block">Stripe payment link <input type="url" required maxLength={2000} name="payment_link"
-            placeholder="https://buy.stripe.com/…" className="w-full rounded border p-2" /></label>
+            placeholder="https://buy.stripe.com/…" className="field !mt-1" /></label>
           <button className={button}>Save payment link</button>
         </form>)}
 
@@ -83,7 +83,7 @@ export function DeliveryControls({ entry }: { entry: Entry }) {
         <form action={manageDelivery} className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="op" value="week-done" />
-          <label className="block">Friday outcome <select name="outcome" required defaultValue="" className="w-full rounded border p-2">
+          <label className="block">Friday outcome <select name="outcome" required defaultValue="" className="field !mt-1">
             <option value="" disabled>Choose</option>
             <option value="Live">Live: all agreed checks pass</option>
             <option value="Assisted">Assisted: a person approves uncertain outputs</option>
@@ -111,15 +111,15 @@ export function DeliveryControls({ entry }: { entry: Entry }) {
     </div>
 
     {(closable as readonly string[]).includes(status) && <details>
-      <summary className="cursor-pointer text-sm">Close with a reason</summary>
+      <summary className="cursor-pointer py-1 text-sm text-ink-mute">Close with a reason</summary>
       <form action={manageDelivery} className="mt-2 grid max-w-md gap-2">
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="op" value="close" />
-        <label className="block">Reason <select name="reason" required className="w-full rounded border p-2" defaultValue="">
+        <label className="block">Reason <select name="reason" required className="field !mt-1" defaultValue="">
           <option value="" disabled>Choose a reason</option>
           {closeReasons.map((r) => <option key={r} value={r}>{r}</option>)}
         </select></label>
-        <label className="block">Note (optional) <input name="note" maxLength={500} className="w-full rounded border p-2" /></label>
+        <label className="block">Note (optional) <input name="note" maxLength={500} className="field !mt-1" /></label>
         <button className={button}>Close this client</button>
       </form>
     </details>}

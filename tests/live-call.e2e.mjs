@@ -181,14 +181,14 @@ try {
   assert.deepEqual([dispatch1.scope_version, dispatch1.frozen_sha, dispatch1.cases_sha256, dispatch1.attempt], [1, "1".repeat(40), casesSha, 1]);
   assert.equal(JSON.parse(calls.filter((c) => c.url.endsWith("/git/refs/heads/main")).at(-1).body).force, false);
 
-  // After Confirm, new ideas become proposed changes; Build now + Confirm v2 builds them.
+  // After Confirm, new ideas become proposed changes; Add to next build + Confirm v2 builds them.
   assert.equal((await signed(token, said("Owner", "Could it send an SMS too ?"))).status, 200);
   await page.getByText("Send an SMS too").waitFor({ timeout: 40_000 });
   await page.getByPlaceholder("Log an idea").fill("Add Xero later");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByText("Add Xero later").waitFor();
-  await page.locator("li", { hasText: "Send an SMS too" }).getByRole("button", { name: "Build now" }).click();
-  await page.getByText("Marked Build now.").waitFor();
+  await page.locator("li", { hasText: "Send an SMS too" }).getByRole("button", { name: "Add to next build" }).click();
+  await page.getByText("Added to the next build.").waitFor();
   await page.getByRole("button", { name: "Review scope before building" }).click();
   await page.getByRole("button", { name: "Confirm and build" }).click();
   await page.getByText("Scope v2 frozen and the build has started.").waitFor();

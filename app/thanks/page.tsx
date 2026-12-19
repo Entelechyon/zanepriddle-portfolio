@@ -10,21 +10,32 @@ export const metadata: Metadata = {
 export default function ThanksPage() {
   return (
     <SiteFrame>
-      <section className="px-5 py-16 sm:px-8 sm:py-24 lg:px-10">
-        <div className="mx-auto max-w-[40rem]">
-          <h1 className="text-[clamp(2rem,5vw,3rem)] font-semibold leading-[1.05] tracking-[-0.04em] text-[#1f1d19]">
+      <section className="px-5 py-14 sm:px-8 sm:py-24">
+        <div className="mx-auto max-w-[42rem]">
+          <p className="label flex items-center gap-3 text-orange-text">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none">
+              <rect x="1" y="1" width="18" height="18" fill="var(--ink)" />
+              <path className="tick-draw" d="M5 10.5l3.2 3.2L15 6.5" stroke="var(--orange)" strokeWidth="2.4" strokeLinecap="round" />
+            </svg>
+            Request received
+          </p>
+          <h1 className="display mt-5 text-[clamp(2.25rem,5.5vw,3.75rem)] !leading-[0.98]">
             Thanks, I’ve got your request.
           </h1>
-          <p className="mt-6 text-lg text-[#3d3932]">Here’s what happens next:</p>
-          <ol className="mt-4 list-decimal space-y-3 pl-6 text-lg leading-relaxed text-[#2f2c27]">
-            <li>I read every request. Within 2 working days, I’ll email to say whether I can help and which week your review is in.</li>
-            <li>That week, you’ll get a five-minute video: the one fix I’d make first, and one question for you.</li>
-            <li>
-              If you want it built, reply and we’ll book your first week. If not, keep the video and
-              use it.
-            </li>
+          <p className="mt-7 text-lg text-ink-soft">Here’s what happens next:</p>
+          <ol className="stagger mt-4 text-lg leading-relaxed">
+            {[
+              "I read every request. Within 2 working days, I’ll email to say whether I can help and which week your review is in.",
+              "If I can help, that week you’ll get a five-minute video: the one fix I’d make first, three other improvements I’d recommend, and what we could realistically build together in one week.",
+              "If you want it built, reply and we’ll book your first week. If not, keep the video and use it.",
+            ].map((step, i) => (
+              <li key={i} className="grid grid-cols-[3rem_1fr] border-t border-rule py-5" style={{ "--i": i } as React.CSSProperties}>
+                <span className="display text-3xl text-orange-text">{i + 1}</span>
+                <span>{step}</span>
+              </li>
+            ))}
           </ol>
-          <Link href="/" className="mt-10 inline-block text-base font-medium text-[#8e3c28] underline underline-offset-4">
+          <Link href="/" className="btn btn-ghost mt-8">
             Back to the home page
           </Link>
         </div>

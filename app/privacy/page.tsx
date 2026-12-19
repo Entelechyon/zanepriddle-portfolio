@@ -6,22 +6,22 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacy" },
 };
 
-const h2 = "mt-10 text-xl font-semibold text-[#1f1d19]";
-const p = "mt-3 text-lg leading-relaxed text-[#2f2c27]";
-const ul = "mt-3 list-disc space-y-2 pl-6 text-lg leading-relaxed text-[#2f2c27]";
+const h2 = "display mt-12 border-t-[1.5px] border-ink pt-4 text-2xl !leading-tight !tracking-[-0.02em]";
+const p = "mt-3 text-lg leading-relaxed text-ink-soft";
+const ul = "mt-3 list-disc space-y-2 pl-6 text-lg leading-relaxed text-ink-soft";
 
 export default function PrivacyPage() {
   return (
     <SiteFrame>
-      <section className="px-5 py-16 sm:px-8 sm:py-20 lg:px-10">
-        <div className="mx-auto max-w-[40rem]">
-          <h1 className="text-[clamp(2rem,5vw,3rem)] font-semibold leading-[1.05] tracking-[-0.04em] text-[#1f1d19]">
+      <section className="px-5 py-14 sm:px-8 sm:py-20">
+        <div className="mx-auto max-w-[42rem]">
+          <h1 className="display text-[clamp(2.25rem,5.5vw,3.75rem)] !leading-[0.98]">
             Privacy notice
           </h1>
           <p className={p}>
             This notice covers what happens to the details you send through this site. It’s run by
             Zane Priddle, Melbourne. Questions go to{" "}
-            <a href="mailto:zane@zanepriddle.com" className="underline">
+            <a href="mailto:zane@zanepriddle.com" className="text-orange-text underline underline-offset-2 hover:text-ink">
               zane@zanepriddle.com
             </a>
             .
@@ -78,7 +78,7 @@ export default function PrivacyPage() {
             Commissioner at oaic.gov.au.
           </p>
 
-          <p className="mt-10 text-sm text-[#625e55]">Last updated 19 December 2026.</p>
+          <p className="mt-10 text-sm text-ink-mute">Last updated 19 December 2026.</p>
         </div>
       </section>
     </SiteFrame>
