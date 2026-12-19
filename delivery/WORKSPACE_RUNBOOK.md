@@ -71,7 +71,15 @@ Press **Make workspace again** first: every step is safe to repeat and only redo
 
 ## After the call
 
-When you press **Remove notetaker**, the live call page drafts the after-call list: final job sheet, meeting summary, "what we agreed" email, payment email (only when a build passed every agreed example, and only once the Stripe link is saved on the pipeline page), outstanding access, tonight's tasks, tomorrow's check-in agenda, and the pipeline update. Each item waits for your **Approve**. Approved emails open in your own mail app; the site never sends them. The pipeline moves only when you approve its item.
+When you press **Remove notetaker**, the live call page drafts the after-call list: final job sheet, meeting summary, "what we agreed" email, the first-call test (Test 1), payment email, outstanding access, tonight's tasks, tomorrow's check-in agenda, and the pipeline update. Each item waits for your **Approve**. Approved emails open in your own mail app; the site never sends them.
+
+**The fee becomes payable only when you answer "Yes: shown and passed on the call" for Test 1.** A passing build is shown as evidence but never counts on its own. Until you answer, there is no payment email and the pipeline doesn't move. "No: not shown" closes the entry with no charge.
+
+**What goes to Claude.** The after-call draft gets no transcript: only the research briefing, the frozen job sheet, the call's working draft (without the example messages), proposed changes and build results. Before anything is sent, during the call or after it, speakers become "Speaker 1, 2...", and emails, phone numbers, street addresses and the enquirer's and speakers' names are replaced with [email], [phone], [address] and [name] (`lib/live/redact.ts`). This catches the common cases, not every one: keep customer details off the call (example data only).
+
+**How long it's kept.** The drafted list and your edits are deleted with the call's transcript: 30 days after consent, or the longer date the client agreed to (checked every 15 minutes). What stays: your Test 1 answer, which items you approved and when, the pipeline status, and the frozen job sheet (business facts, also in the client repo). Emails you send stay in your own mailbox under its own retention.
+
+**Notetaker:** keep it off for real calls until a lawyer has reviewed the consent wording and the data flow. Type notes into the live call page instead; the list drafts from them the same way (**Draft the after-call list now**).
 
 No notetaker? Press **Draft the after-call list now**. If drafting fails, fill the PR 9 templates by hand (`lib/pipeline/delivery-copy.ts` and the pipeline page's email buttons).
 

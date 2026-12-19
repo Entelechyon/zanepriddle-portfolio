@@ -25,30 +25,31 @@ test("email: our greeting and sign-off, the model's own ones dropped, no other n
   assert.match(wrapEmail("Sam", "Thanks for today.\nSee you tomorrow."), /See you tomorrow\./, "a sentence starting with Thanks stays");
 });
 
-const base = { model, name: "Sam Taylor", jobSheet: "# Job sheet\n", status: "Call booked", payment: null, pendingChanges: [] };
+const base = { model, name: "Sam Taylor", jobSheet: "# Job sheet\n", status: "Call booked", payment: null, pendingChanges: [], test1: "shown" };
 
-test("list: eight items in the design's order", () => {
+test("list: the design's eight items, with Test 1 before the payment email", () => {
   const list = items({ ...base, guarantee: { met: true, why: "Scope v1 passed." } });
-  assert.deepEqual(list.map((i) => i.key), ["job-sheet", "summary", "agreed-email", "payment-email", "access", "tonight", "check-in", "pipeline"]);
+  assert.deepEqual(list.map((i) => i.key), ["job-sheet", "summary", "agreed-email", "test-1", "payment-email", "access", "tonight", "check-in", "pipeline"]);
   assert.equal(list.find((i) => i.key === "summary").text, "- Agreed: follow up quotes that go quiet\n- v1 passed 2 of 2");
 });
 
-test("payment email only when the guarantee was met, and only with a link", () => {
+test("payment email only after Zane says Test 1 was shown, never from a green build alone", () => {
   const met = { met: true, why: "Scope v1 passed." };
+  const unanswered = items({ ...base, guarantee: met, test1: null, payment: { subject: "s", body: "b" } });
+  assert.equal(unanswered.find((i) => i.key === "payment-email").kind, "text", "a passing build alone shows no payment email");
+  assert.equal(unanswered.at(-1).action, "none", "and doesn't move the pipeline");
   const noLink = items({ ...base, guarantee: met }).find((i) => i.key === "payment-email");
   assert.equal(noLink.kind, "email");
   assert.equal(noLink.ready, false);
   const withLink = items({ ...base, guarantee: met, payment: { subject: "Your first week: payment link", body: "Hi Sam,\n\nhttps://buy.stripe.com/x" } })
     .find((i) => i.key === "payment-email");
   assert.equal(withLink.ready, true);
-  const notMet = items({ ...base, guarantee: { met: false, why: "No build passed every agreed example." } });
-  const pay = notMet.find((i) => i.key === "payment-email");
-  assert.equal(pay.kind, "text");
-  assert.match(pay.text, /owes nothing/);
-  assert.equal(notMet.find((i) => i.key === "pipeline").action, "close");
+  const notShown = items({ ...base, guarantee: met, test1: "not-shown", payment: { subject: "s", body: "b" } });
+  assert.match(notShown.find((i) => i.key === "payment-email").text, /owes nothing/);
+  assert.equal(notShown.at(-1).action, "close");
 });
 
-test("pipeline: prototype when met; nothing once the pipeline has moved on", () => {
+test("pipeline: prototype only after Test 1; nothing once the pipeline has moved on", () => {
   assert.equal(items({ ...base, guarantee: { met: true, why: "" } }).at(-1).action, "prototype");
   assert.equal(items({ ...base, status: "Prototype shown", guarantee: { met: true, why: "" } }).at(-1).action, "none");
 });
@@ -56,4 +57,25 @@ test("pipeline: prototype when met; nothing once the pipeline has moved on", () 
 test("approved changes not built yet land in tonight's tasks", () => {
   const tonight = items({ ...base, guarantee: { met: true, why: "" }, pendingChanges: ["Send an SMS too"] }).find((i) => i.key === "tonight");
   assert.match(tonight.text, /- Approved change still to build: Send an SMS too/);
+});
+
+import { nameWords, redact, speakerLabels } from "../lib/live/redact.ts";
+
+test("redact: emails, phones, street addresses and known names go; prices, counts and dates stay", () => {
+  const names = nameWords(["Jo Citizen", "Sam O'Brien (Harbour)", "Notes", "Owner"]);
+  assert.equal(redact("Quotes will go out", ["Will"]), "Quotes will go out", "names match with their capital letter only");
+  const text = "Jo said email jo.citizen@example.com or call 0412 345 678 / (03) 9123 4567 / +61 412 345 678. " +
+    "Job at 12 Smith Street, Richmond and 4/88 Station Rd. Sam O'Brien wants it. Quotes are $1,200, about 30 a week, due 19/12/2026, 3 days.";
+  const out = redact(text, names);
+  for (const gone of ["jo.citizen@example.com", "0412 345 678", "9123 4567", "+61 412", "12 Smith Street", "88 Station Rd", "Jo ", "O'Brien"]) {
+    assert.ok(!out.includes(gone), `${gone} should be gone: ${out}`);
+  }
+  for (const kept of ["$1,200", "about 30 a week", "19/12/2026", "3 days", "Richmond"]) assert.ok(out.includes(kept), `${kept} should stay: ${out}`);
+  assert.deepEqual(nameWords(["Notes", "Owner", "Zane Priddle"]), [], "generic labels and Zane aren't names to hide");
+  assert.equal(redact("Jordan", ["Jo"]), "Jordan", "whole words only");
+});
+
+test("speaker labels become numbers", () => {
+  const map = speakerLabels([{ speaker: "Jo Citizen" }, { speaker: "Notes" }, { speaker: "Zane" }, { speaker: "Jo Citizen" }, { speaker: null }]);
+  assert.deepEqual([...map.entries()], [["Jo Citizen", "Speaker 1"], ["Notes", "Notes"], ["Zane", "Speaker 2"], ["Speaker", "Speaker 3"]]);
 });

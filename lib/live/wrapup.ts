@@ -11,10 +11,12 @@ import { paymentEmail } from "../pipeline/delivery-copy";
 import { getEntry } from "../pipeline/store";
 import { live } from "./config";
 import { briefing } from "./docs";
+import type { Draft } from "./scope";
 import { notify } from "./notify";
 import { latestBuilds } from "./builds";
 import { getWorkspace, source } from "./workspace";
-import { guarantee, items, type Item, type WrapupModel } from "./wrapup-core";
+import { guarantee, items, type Item, type Test1, type WrapupModel } from "./wrapup-core";
+import { nameWords, redact } from "./redact";
 
 const WrapupSchema = z.object({
   summary: z.array(z.string()).describe("The meeting in 5 to 10 short bullets: the job, what was agreed, what was built and shown, open questions. For Zane's own notes."),
@@ -32,15 +34,15 @@ const system = `You help Zane, a consultant, wrap up a 90-minute first call with
 Rules:
 - Use only what is in the job sheet, the transcript, the notes and the build results. Don't invent facts, prices, dates or promises.
 - Business facts only. No names, emails, phone numbers or customer details anywhere.
-- The email to the client is plain and warm, Australian English, no hype, no exclamation marks. It confirms the job and the done-test in the client's terms, says the first version passed (or didn't) as the build results show, lists what happens this week and what Zane needs from them. Do not mention payment: that is a separate email.
+- The email to the client is plain and warm, Australian English, no hype, no exclamation marks. It confirms the job and the done-test in the client's terms, lists what happens this week and what Zane needs from them. Do not mention payment: that is a separate email.
 - Ideas raised after the scope was frozen and not built are "later" items: mention them as logged for later, not as promised.
 - Keep every item short. Zane reads this on his phone.`;
 
-type Row = { drafts: WrapupModel | null; approved: Record<string, Approval>; started_at: Date | null; drafted_at: Date | null; error: string | null };
+type Row = { drafts: WrapupModel | null; approved: Record<string, Approval>; started_at: Date | null; drafted_at: Date | null; error: string | null; test1: Test1 };
 type Approval = { at: string; text?: string; subject?: string; body?: string };
 
 async function row(entryId: string): Promise<Row | undefined> {
-  return (await db().query<Row>("SELECT drafts, approved, started_at, drafted_at, error FROM live_wrapups WHERE entry_id=$1", [entryId])).rows[0];
+  return (await db().query<Row>("SELECT drafts, approved, started_at, drafted_at, error, test1 FROM live_wrapups WHERE entry_id=$1", [entryId])).rows[0];
 }
 
 /**
@@ -56,7 +58,10 @@ export async function draftWrapup(entryId: string, force = false) {
   if (!claimed.rowCount) return false;
   try {
     const drafts = await model(await context(entryId));
-    await db().query("UPDATE live_wrapups SET drafts=$2, approved='{}'::jsonb, drafted_at=now(), started_at=NULL, updated_at=now() WHERE entry_id=$1",
+    // A redraft clears approvals of the text, but keeps a Test 1 answer and a pipeline move: they already happened.
+    await db().query(`UPDATE live_wrapups SET drafts=$2, drafted_at=now(), started_at=NULL, updated_at=now(),
+      approved = (SELECT COALESCE(jsonb_object_agg(k, v), '{}'::jsonb) FROM jsonb_each(approved) AS a(k, v) WHERE k IN ('test-1','pipeline'))
+      WHERE entry_id=$1`,
       [entryId, JSON.stringify(drafts)]);
     await notify({ title: "After-call list ready", message: "8 items wait for your approval. Nothing goes to the client until you approve it.",
       click: `${live.siteOrigin()}/admin/pipeline/live/${entryId}`, priority: "default" });
@@ -68,29 +73,44 @@ export async function draftWrapup(entryId: string, force = false) {
   }
 }
 
-async function context(entryId: string) {
+/**
+ * What the model gets: as little as the list needs. No transcript, no speaker
+ * names, no contact details: the frozen job sheet, the call's working draft
+ * (without the example messages), proposed changes and build results, with
+ * emails, phone numbers, street addresses and known names taken out.
+ */
+export async function context(entryId: string) {
   const ws = await getWorkspace(entryId);
-  const [scope, proposals, builds, lines] = await Promise.all([
-    db().query<{ version: number; job_sheet: string | null; cases: number }>(
-      "SELECT version, job_sheet, cases FROM live_scopes WHERE entry_id=$1 ORDER BY version DESC LIMIT 1", [entryId]),
+  const [scope, proposals, builds, speakers, entry] = await Promise.all([
+    db().query<{ job_sheet: string | null }>("SELECT job_sheet FROM live_scopes WHERE entry_id=$1 ORDER BY version DESC LIMIT 1", [entryId]),
     db().query<{ text: string; status: string }>("SELECT text, status FROM live_proposals WHERE entry_id=$1 ORDER BY created_at", [entryId]),
     latestBuilds(entryId, 10),
-    db().query<{ speaker: string | null; text: string }>("SELECT speaker, text FROM live_transcript WHERE entry_id=$1 ORDER BY id", [entryId]),
+    db().query<{ speaker: string | null }>("SELECT DISTINCT speaker FROM live_transcript WHERE entry_id=$1", [entryId]),
+    getEntry(entryId),
   ]);
-  const call = (await db().query<{ draft: unknown; scope_version: number }>("SELECT draft, scope_version FROM live_calls WHERE entry_id=$1", [entryId])).rows[0];
-  const transcript = lines.rows.map((l) => `${l.speaker ?? "Speaker"}: ${l.text}`).join("\n");
+  const call = (await db().query<{ draft: Draft | null; scope_version: number }>("SELECT draft, scope_version FROM live_calls WHERE entry_id=$1", [entryId])).rows[0];
+  const names = nameWords([entry?.request.name, ...speakers.rows.map((r) => r.speaker)]);
   const g = guarantee(call?.scope_version ?? 0, builds);
-  return `<briefing>\n${briefing(await source(entryId, ws?.call_at ?? null))}\n</briefing>
+  const d = call?.draft;
+  const working = d ? [
+    `Job: ${d.job}`, `Starts when: ${d.trigger}`, `Done looks like: ${d.doneLooksLike}`,
+    `Must never: ${d.mustNever.join("; ")}`, `Goes to a person: ${d.exceptions.join("; ")}`,
+    `Numbers: ${d.numbersToConfirm.map((n) => `${n.what}: ${n.heard}`).join("; ")}`,
+    `Still missing: ${d.missing.join("; ")}`, `Open questions: ${d.questionsToAsk.join("; ")}`,
+    `Agreed examples: ${d.cases.length}`,
+  ].join("\n") : "None";
+  const content = `<briefing>\n${briefing(await source(entryId, ws?.call_at ?? null))}\n</briefing>
 
-<job_sheet>\n${scope.rows[0]?.job_sheet ?? (call?.draft ? `Not confirmed. Last draft: ${JSON.stringify(call.draft)}` : "None")}\n</job_sheet>
+<job_sheet>\n${scope.rows[0]?.job_sheet ?? "Not confirmed on the call."}\n</job_sheet>
+
+<working_draft>\n${working}\n</working_draft>
 
 <build_results>\n${g.why}\n${builds.map((b) => `v${b.scope_version} attempt ${b.attempt}: ${b.status}${b.summary ? ` (${b.summary})` : ""}`).join("\n") || "No builds"}\n</build_results>
 
 <proposed_changes>\n${proposals.rows.map((p) => `${p.status}: ${p.text}`).join("\n") || "None"}\n</proposed_changes>
 
-<transcript>\n${transcript.length > 200_000 ? transcript.slice(-200_000) : transcript || "(no transcript: notes only)"}\n</transcript>
-
 Draft the after-call list.`;
+  return redact(content, names);
 }
 
 async function model(content: string): Promise<WrapupModel> {
@@ -116,7 +136,7 @@ export type WrapupItem = Item & { approvedAt: string | null };
 /** The list as the page shows it: drafted items, Zane's edits, and what he approved. */
 export async function wrapupState(entryId: string) {
   const r = await row(entryId);
-  if (!r?.drafts) return { drafting: Boolean(r?.started_at), error: r?.error ?? null, draftedAt: null, items: [] as WrapupItem[] };
+  if (!r?.drafts) return { drafted: r?.drafted_at ? false : undefined, drafting: Boolean(r?.started_at), error: r?.error ?? null, draftedAt: null, items: [] as WrapupItem[] };
   const entry = await getEntry(entryId);
   if (!entry) throw new Error("Unknown entry");
   const call = (await db().query<{ scope_version: number }>("SELECT scope_version FROM live_calls WHERE entry_id=$1", [entryId])).rows[0];
@@ -127,7 +147,7 @@ export async function wrapupState(entryId: string) {
   ]);
   const g = guarantee(call?.scope_version ?? 0, builds);
   const list = items({
-    model: r.drafts, name: entry.request.name, jobSheet: scope.rows[0]?.job_sheet ?? null, guarantee: g, status: entry.status,
+    model: r.drafts, name: entry.request.name, jobSheet: scope.rows[0]?.job_sheet ?? null, guarantee: g, test1: r.test1, status: entry.status,
     payment: entry.payment_link ? paymentEmail(entry.request.name, entry.payment_link, plusDays(today(), paymentDays)) : null,
     pendingChanges: pending.rows.map((p) => p.text),
   });
@@ -145,12 +165,20 @@ export async function wrapupState(entryId: string) {
 
 export class WrapupError extends Error {}
 
-/** Approve one item, with Zane's edits. The pipeline item moves the pipeline; nothing else leaves the site. */
-export async function approveItem(entryId: string, key: string, edits: { text?: string; subject?: string; body?: string }) {
+/** Approve one item, with Zane's edits. Test 1 and the pipeline item change records; nothing leaves the site. */
+export async function approveItem(entryId: string, key: string, edits: { text?: string; subject?: string; body?: string; answer?: string }) {
   const state = await wrapupState(entryId);
   const item = state.items.find((i) => i.key === key);
   if (!item) throw new WrapupError("Unknown item.");
   if (item.approvedAt) return "Already approved.";
+  if (item.kind === "test") {
+    if (edits.answer !== "shown" && edits.answer !== "not-shown") throw new WrapupError("Say whether Test 1 was shown and passed.");
+    const set = await db().query("UPDATE live_wrapups SET test1=$2, test1_at=now(), approved = approved || jsonb_build_object('test-1', jsonb_build_object('at', now())), updated_at=now() WHERE entry_id=$1 AND test1 IS NULL",
+      [entryId, edits.answer]);
+    if (!set.rowCount) throw new WrapupError("Already answered. Reload.");
+    return edits.answer === "shown" ? "Recorded: Test 1 shown and passed on the call. The fee is now payable." : "Recorded: Test 1 not shown. The client owes nothing.";
+  }
+  if (item.kind === "pipeline" && item.action === "none") throw new WrapupError("Answer the first-call test first.");
   if (item.kind === "email" && !item.ready) throw new WrapupError("Save the payment link on the pipeline page first.");
   const approval: Approval = { at: new Date().toISOString() };
   if (item.kind === "text" && typeof edits.text === "string") approval.text = edits.text.slice(0, 50_000);
@@ -173,14 +201,14 @@ export async function approveItem(entryId: string, key: string, edits: { text?: 
 
 /** Undo an approval to edit again. The pipeline item can't be undone here. */
 export async function reopenItem(entryId: string, key: string) {
-  if (key === "pipeline") throw new WrapupError("Pipeline changes are undone on the pipeline page.");
+  if (key === "pipeline" || key === "test-1") throw new WrapupError("That answer is final here. Change the pipeline on the pipeline page.");
   await db().query("UPDATE live_wrapups SET approved = approved - $2::text, updated_at=now() WHERE entry_id=$1", [entryId, key]);
 }
 
-/** True once the call has ended and no list exists yet: the page's poll starts the draft. */
+/** True once the call has ended and no list was ever started: the page's poll starts the draft (once; never again after a purge). */
 export async function wrapupDue(entryId: string) {
   const { rows } = await db().query(
     `SELECT 1 FROM live_calls c LEFT JOIN live_wrapups w ON w.entry_id=c.entry_id
-     WHERE c.entry_id=$1 AND c.bot_state='ended' AND w.drafts IS NULL AND w.error IS NULL`, [entryId]);
+     WHERE c.entry_id=$1 AND c.bot_state='ended' AND w.entry_id IS NULL`, [entryId]);
   return rows.length > 0;
 }

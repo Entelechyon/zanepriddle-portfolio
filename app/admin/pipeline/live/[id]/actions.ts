@@ -80,10 +80,10 @@ export async function retention(id: string, op: "keep-12-months" | "default" | "
   return { ok: true, message: said[op] };
 }
 
-const itemKeys = ["job-sheet", "summary", "agreed-email", "payment-email", "access", "tonight", "check-in", "pipeline"];
+const itemKeys = ["job-sheet", "summary", "agreed-email", "test-1", "payment-email", "access", "tonight", "check-in", "pipeline"];
 
 /** The after-call list: draft it (again), approve an item with edits, or reopen one to edit. Sends nothing. */
-export async function afterCall(id: string, op: "draft" | "approve" | "reopen", key = "", edits: { text?: string; subject?: string; body?: string } = {}): Promise<Result> {
+export async function afterCall(id: string, op: "draft" | "approve" | "reopen", key = "", edits: { text?: string; subject?: string; body?: string; answer?: string } = {}): Promise<Result> {
   const entry = await guard(id);
   try {
     if (op === "draft") {

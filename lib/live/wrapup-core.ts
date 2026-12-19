@@ -15,9 +15,9 @@ export type Guarantee = { met: boolean; why: string };
 export type Build = { scope_version: number; status: string; summary: string | null; pinned_url: string | null; preview_url: string | null };
 
 /**
- * The first-call guarantee: a rough working version on the call. Met when a
- * build of the newest frozen scope passed every agreed example. Zane still
- * says so himself on the pipeline update; this only decides which drafts show.
+ * What the build record shows: whether any build passed every agreed example,
+ * and which scope version. Evidence for Zane's Test 1 answer, never a
+ * substitute for it.
  */
 export function guarantee(scopeVersion: number, builds: Build[]): Guarantee {
   if (scopeVersion < 1) return { met: false, why: "Scope was never confirmed, so nothing was built." };
@@ -41,24 +41,32 @@ export function wrapEmail(name: string, body: string) {
   return `Hi ${first(name)},\n\n${middle}${signoff}`;
 }
 
+export type Test1 = "shown" | "not-shown" | null;
+
 export type Item =
   | { key: string; title: string; kind: "text"; text: string; note?: string; client: boolean }
   | { key: string; title: string; kind: "email"; subject: string; body: string; note?: string; ready: boolean }
+  | { key: string; title: string; kind: "test"; text: string; answer: Test1 }
   | { key: string; title: string; kind: "pipeline"; action: "prototype" | "close" | "none"; text: string };
 
 const bullets = (items: string[]) => items.map((i) => `- ${i.trim()}`).filter((i) => i !== "- ").join("\n");
 
-/** The eight items from the design, in order. */
+/**
+ * The after-call list, in the design's order, with Zane's Test 1 answer in
+ * front of the payment email. A passing build is evidence only: the fee is
+ * payable when Zane says he showed the agreed first-call test on the call.
+ */
 export function items(input: {
   model: WrapupModel;
   name: string;
   jobSheet: string | null;
   guarantee: Guarantee;
+  test1: Test1;
   status: string;
   payment: { subject: string; body: string } | null;
   pendingChanges: string[];
 }): Item[] {
-  const { model, guarantee: g } = input;
+  const { model, guarantee: g, test1 } = input;
   const tonight = [...model.tonight, ...input.pendingChanges.map((c) => `Approved change still to build: ${c}`)];
   const list: Item[] = [
     { key: "job-sheet", title: "Final job sheet", kind: "text", client: false,
@@ -67,28 +75,32 @@ export function items(input: {
     { key: "summary", title: "Meeting summary", kind: "text", client: false, text: bullets(model.summary) || "(nothing drafted)" },
     { key: "agreed-email", title: "“What we agreed” email", kind: "email", ready: true,
       subject: model.agreedEmail.subject.trim() || "What we agreed today", body: wrapEmail(input.name, model.agreedEmail.body) },
+    { key: "test-1", title: "First-call test (Test 1)", kind: "test", answer: test1,
+      text: `Did you show the client the agreed first-call test on the call, and did it pass in front of them? Build record: ${g.why}` },
   ];
-  if (g.met) {
+  if (test1 === "shown") {
     list.push(input.payment
-      ? { key: "payment-email", title: "Payment email", kind: "email", ready: true, ...input.payment, note: g.why }
+      ? { key: "payment-email", title: "Payment email", kind: "email", ready: true, ...input.payment, note: "You confirmed Test 1 was shown and passed on the call." }
       : { key: "payment-email", title: "Payment email", kind: "email", ready: false, subject: "Your first week: payment link",
-        body: "", note: `${g.why} Save the Stripe payment link on the pipeline page first; the email appears here with it.` });
+        body: "", note: "You confirmed Test 1. Save the Stripe payment link on the pipeline page; the email appears here with it." });
   } else {
     list.push({ key: "payment-email", title: "Payment email", kind: "text", client: false,
-      text: `No payment email: the first-call guarantee wasn't met. ${g.why} The client owes nothing.` });
+      text: test1 === "not-shown" ? "No payment email: Test 1 wasn't shown and passed on the call, so the client owes nothing."
+        : "No payment email yet: answer the first-call test above first. A passing build on its own doesn't make the fee payable." });
   }
   list.push(
     { key: "access", title: "Outstanding access", kind: "text", client: false, text: bullets(model.access) || "- Nothing outstanding" },
     { key: "tonight", title: "Tonight’s tasks", kind: "text", client: false, text: bullets(tonight) || "- Nothing drafted" },
     { key: "check-in", title: "Tomorrow’s check-in agenda", kind: "text", client: false, text: bullets(model.checkIn) || "- Nothing drafted" },
-    pipelineItem(input.status, g),
+    pipelineItem(input.status, test1),
   );
   return list;
 }
 
-function pipelineItem(status: string, g: Guarantee): Item {
-  if (status !== "Call booked") return { key: "pipeline", title: "Pipeline update", kind: "pipeline", action: "none", text: `Already moved on: ${status}.` };
-  return g.met
-    ? { key: "pipeline", title: "Pipeline update", kind: "pipeline", action: "prototype", text: "Move to Prototype shown: the fee is payable and the 5-day week starts today." }
-    : { key: "pipeline", title: "Pipeline update", kind: "pipeline", action: "close", text: "Close as “First-call test not met (no charge)”." };
+function pipelineItem(status: string, test1: Test1): Item {
+  const item = { key: "pipeline", title: "Pipeline update", kind: "pipeline" as const };
+  if (status !== "Call booked") return { ...item, action: "none", text: `Already moved on: ${status}.` };
+  if (test1 === "shown") return { ...item, action: "prototype", text: "Move to Prototype shown: the fee is payable and the 5-day week starts today." };
+  if (test1 === "not-shown") return { ...item, action: "close", text: "Close as “First-call test not met (no charge)”." };
+  return { ...item, action: "none", text: "Answer the first-call test above first." };
 }

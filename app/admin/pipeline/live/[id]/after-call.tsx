@@ -5,7 +5,7 @@ import type { WrapupItem } from "@/lib/live/wrapup";
 import { CopyButton } from "../../copy-button";
 import { afterCall } from "./actions";
 
-export type AfterCallState = { drafting: boolean; error: string | null; draftedAt: string | null; to?: string; items: WrapupItem[] };
+export type AfterCallState = { drafted?: boolean; drafting: boolean; error: string | null; draftedAt: string | null; to?: string; items: WrapupItem[] };
 type Run = (work: () => Promise<{ ok: boolean; message: string }>, after?: () => void) => void;
 
 const button = "btn btn-ghost btn-sm";
@@ -43,9 +43,19 @@ function Item({ id, item, to, pending, run }: { id: string; item: WrapupItem; to
     </div>}
 
     {item.kind === "pipeline" && <p className="text-sm">{item.text}</p>}
+    {item.kind === "test" && <>
+      <p className="text-sm">{item.text}</p>
+      {item.answer && <p className="text-sm font-semibold">{item.answer === "shown" ? "You said: shown and passed on the call. The fee is payable." : "You said: not shown. No charge."}</p>}
+      {!item.answer && <div className="flex flex-wrap gap-2">
+        <button className={primary} disabled={pending} onClick={() => {
+          if (window.confirm("Confirm you showed the agreed first-call test on the call and it passed in front of the client. This makes the fee payable.")) run(() => afterCall(id, "approve", item.key, { answer: "shown" }));
+        }}>Yes: shown and passed on the call</button>
+        <button className={button} disabled={pending} onClick={() => run(() => afterCall(id, "approve", item.key, { answer: "not-shown" }))}>No: not shown, no charge</button>
+      </div>}
+    </>}
 
     <div className="flex flex-wrap gap-2">
-      {!done && !(item.kind === "email" && !item.ready) && !(item.kind === "pipeline" && item.action === "none") &&
+      {!done && item.kind !== "test" && !(item.kind === "email" && !item.ready) && !(item.kind === "pipeline" && item.action === "none") &&
         <button className={primary} disabled={pending} onClick={() => run(() => afterCall(id, "approve", item.key,
           item.kind === "text" ? { text } : item.kind === "email" ? { subject, body } : {}))}>
           {item.kind === "pipeline" ? (item.action === "prototype" ? "Approve: mark prototype shown" : "Approve: close, no charge")
@@ -54,7 +64,7 @@ function Item({ id, item, to, pending, run }: { id: string; item: WrapupItem; to
         <a className={`${button} underline underline-offset-4`} href={mailto(to, item.subject, item.body)}>Open in mail app</a>
         <CopyButton text={`${item.subject}\n\n${item.body}`} className={button} />
       </>}
-      {done && item.kind !== "pipeline" && <button className={button} disabled={pending} onClick={() => run(() => afterCall(id, "reopen", item.key))}>Edit again</button>}
+      {done && item.kind !== "pipeline" && item.kind !== "test" && <button className={button} disabled={pending} onClick={() => run(() => afterCall(id, "reopen", item.key))}>Edit again</button>}
     </div>
   </li>;
 }
@@ -67,12 +77,13 @@ export function AfterCall({ id, state, ended, pending, run }: { id: string; stat
     <p className="text-sm">Nothing goes to the client until you approve it, and even then it opens in your own mail app for you to send.</p>
     {state.drafting && <p className="text-sm font-semibold">Drafting the list from the call…</p>}
     {state.error && <p className="text-sm text-orange-text">Couldn&apos;t draft the list: {state.error}. Draft it again, or use the PR 9 templates by hand.</p>}
-    {!state.items.length && !state.drafting && <p className="text-sm">{ended ? "The list drafts itself now the notetaker has left." : "It drafts itself when you remove the notetaker. Without a notetaker, draft it yourself once you've finished."}</p>}
+    {!state.items.length && !state.drafting && state.drafted !== false && <p className="text-sm">{ended ? "The list drafts itself now the notetaker has left." : "It drafts itself when you remove the notetaker. Without a notetaker, draft it yourself once you've finished."}</p>}
+    {state.drafted === false && <p className="text-sm">The drafted text was deleted with the call&apos;s transcript. What you approved and your Test 1 answer are still recorded.</p>}
     {state.items.length > 0 && <ol className="space-y-3">{state.items.map((item) =>
       <Item key={`${item.key}-${state.draftedAt}-${item.approvedAt ?? ""}`} id={id} item={item} to={state.to ?? ""} pending={pending} run={run} />)}</ol>}
-    <button className={button} disabled={pending || state.drafting} onClick={() => {
-      if (state.items.some((i) => i.approvedAt && i.key !== "pipeline") && !window.confirm("Drafting again replaces the list and clears your approvals. Go ahead?")) return;
+    {state.drafted !== false && <button className={button} disabled={pending || state.drafting} onClick={() => {
+      if (state.items.some((i) => i.approvedAt && i.key !== "pipeline" && i.key !== "test-1") && !window.confirm("Drafting again replaces the list and clears your approvals of the text. Your Test 1 answer stays. Go ahead?")) return;
       run(() => afterCall(id, "draft"));
-    }}>{state.items.length ? "Draft the list again" : "Draft the after-call list now"}</button>
+    }}>{state.items.length ? "Draft the list again" : "Draft the after-call list now"}</button>}
   </section>;
 }
