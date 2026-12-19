@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 
-if (process.env.PIPELINE_EMAIL_MODE !== "test" || process.env.RESEND_API_KEY !== "local-stub" ||
+// "off" runs the app with automatic follow-up email off; the stubs still catch every request.
+if (!["test", "off"].includes(process.env.PIPELINE_EMAIL_MODE) || process.env.VERCEL_ENV || process.env.RESEND_API_KEY !== "local-stub" ||
   !process.env.PIPELINE_TEST_LOG) throw new Error("Provider stubs require a local test run.");
 const realFetch = globalThis.fetch;
 const mail = new Map();
@@ -58,6 +59,8 @@ globalThis.fetch = async (input, init) => {
       content: [{ type: "text", text: JSON.stringify({
         fitNote: "Good fit if the owner can show a typical enquiry.",
         firstFix: "Make a quote follow-up list.", suggestedWeek: data.availableMondays[0],
+        improvements: ["Draft replies for approval", "Follow up quiet quotes", "A dashboard of open quotes"],
+        oneWeek: "By Friday you'd have one list of open quotes with follow-up dates",
       }) }],
     });
   }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
-import { readFile, mkdtemp, rm } from "node:fs/promises";
+import { readFile, readdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
@@ -42,14 +42,14 @@ const data = (i, other = {}) => ({
 const submit = (item) => fetch(base + "/api/teardown", {
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(item),
 });
-async function start(ai = true, contact = "owner@example.test") {
+async function start(ai = true, contact = "owner@example.test", mode = "test") {
   logs = "";
   server = spawn(process.execPath, ["--import", "./tests/provider-stub.mjs",
     "./node_modules/next/dist/bin/next", useBuild ? "start" : "dev",
     "-H", "127.0.0.1", "-p", new URL(base).port], {
     env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1",
       DATABASE_URL: dbUrl.href, RESEND_API_KEY: "local-stub", KIT_API_KEY: "must-not-be-called",
-      ANTHROPIC_API_KEY: ai ? "local-stub" : "", PIPELINE_EMAIL_MODE: "test", PIPELINE_TEST_ORIGIN: base,
+      ANTHROPIC_API_KEY: ai ? "local-stub" : "", PIPELINE_EMAIL_MODE: mode, PIPELINE_TEST_ORIGIN: base,
       PIPELINE_TEST_LOG: log, PIPELINE_ADMIN_PASSWORD: password, PIPELINE_SIGNING_SECRET: signingSecret,
       CALCOM_BOOKING_URL: "https://cal.example.test/fake", TEARDOWN_TO_EMAIL: contact },
     stdio: ["ignore", "pipe", "pipe"],
@@ -74,10 +74,9 @@ try {
   await db.connect();
   assert.equal((await db.query("SELECT to_regclass('teardown_entries') AS existing")).rows[0].existing, null,
     "Refusing to reuse an existing pipeline table. Create a fresh pipeline_test database.");
-  await db.query(await readFile("db/migrations/001-client-pipeline.sql", "utf8"));
-  await db.query(await readFile("db/migrations/002-mail-payload-fingerprint.sql", "utf8"));
-  await db.query(await readFile("db/migrations/003-delivery-stages.sql", "utf8"));
-  await db.query(await readFile("db/migrations/003-delivery-stages.sql", "utf8")); // repeatable
+  const migrations = (await readdir("db/migrations")).filter((f) => /^\d+-.*\.sql$/.test(f)).sort();
+  for (const file of migrations) await db.query(await readFile(`db/migrations/${file}`, "utf8"));
+  for (const file of migrations.filter((f) => f >= "003")) await db.query(await readFile(`db/migrations/${file}`, "utf8")); // repeatable
   await start();
   browser = await chromium.launch({ executablePath: process.env.PIPELINE_TEST_CHROMIUM || undefined, args: ["--no-sandbox"] });
   const anon = await (await browser.newContext()).newPage();
@@ -130,12 +129,15 @@ try {
   assert.equal((await row(entryId)).questionnaire.whyNow, "Quotes are piling up.");
   await admin.goto(base + "/admin/pipeline");
   await admin.locator("input[name=video]").fill("https://video.example.test/ambiguous-send");
-  await admin.locator("textarea[name=finding]").fill("Quotes go out from three inboxes and nobody can see which went quiet.");
+  // The send form starts from the AI draft: fix, three improvements and the one-week build.
+  assert.equal(await admin.locator("textarea[name=fix]").inputValue(), "Make a quote follow-up list.");
+  assert.equal(await admin.locator("input[name=improvement3]").inputValue(), "A dashboard of open quotes");
+  assert.equal(await admin.locator("textarea[name=friday]").inputValue(), "one list of open quotes with follow-up dates");
   await admin.getByRole("button", { name: "Email the review" }).click();
-  await admin.getByText("Fill in all three first-week lines").waitFor();
+  await admin.getByText("For the week, fill in both lines or leave both empty.").waitFor();
   assert.equal((await row(entryId)).video_url, null);
   await admin.locator("input[name=video]").fill("https://video.example.test/ambiguous-send");
-  await admin.locator("textarea[name=finding]").fill("Quotes go out from three inboxes and nobody can see which went quiet.");
+  await admin.locator("textarea[name=fix]").fill("Give every quote a follow-up date when it's sent, because most go quiet unchased.");
   await admin.locator("textarea[name=friday]").fill("By Friday you'd have one list of open quotes, each with a follow-up date.");
   await admin.locator("textarea[name=proof]").fill("put three of your past quotes through a working version together");
   await admin.getByRole("button", { name: "Email the review" }).click();
@@ -166,8 +168,11 @@ try {
   const video = (await byKind(entryId, "teardown")).payload.text;
   assert.match(video, /https:\/\/video\.example\.test\/ambiguous-send/);
   assert.doesNotMatch(video, /cal\.example\.test/, "The review asks for a reply; the booking link comes with the scope");
-  assert.match(video, /By Friday, you'd have one list of open quotes, each with a follow-up date\./);
-  assert.match(video, /It's A\$1,200\. On our first call, we'll put three of your past quotes through a working version together\./);
+  assert.match(video, /1\. The one fix I'd make first: Give every quote a follow-up date when it's sent, because most go quiet unchased\./);
+  assert.match(video, /2\. Three other improvements I'd recommend:\n   - Draft replies for approval\n   - Follow up quiet quotes\n   - A dashboard of open quotes/);
+  assert.match(video, /3\. What we could build together in one week: by Friday, you'd have one list of open quotes, each with a follow-up date\./);
+  assert.match(video, /one question for you at the end/);
+  assert.match(video, /It's A\$1,200 for the week\. On our first call, we'll put three of your past quotes through a working version together\./);
   const scopeHref = decodeURIComponent(await admin.getByRole("link", { name: "Open scope email" }).getAttribute("href"));
   assert.match(scopeHref, /https:\/\/cal\.example\.test\/fake/);
   assert.match(scopeHref, /90-minute working session/);
@@ -261,7 +266,52 @@ try {
   await eventually(async () => (await row(noAi.requestId)).triage_state === "skipped");
   assert.ok(await byKind(noAi.requestId, "confirmation"));
   assert.equal((await events()).filter((event) => event.type === "forbidden-kit").length, 0);
-  console.log("PASS: browser intake and triage, scanner-safe accept, questionnaire, changed email held, video retry without duplicates, booked status, review offer and scope email, delivery stages with Friday outcome to close, capacity race, decline, signed-link expiry/tampering, duplicate form, and optional AI.");
+
+  // Automatic follow-up email off (as in production before PIPELINE_EMAIL_MODE=live):
+  // decisions and the review still save, and Zane sends the emails by hand.
+  // (Intake only runs in test or production, so take the two requests first.)
+  const handNo = data("hand-no"), handYes = data("hand-yes");
+  for (const item of [handNo, handYes]) assert.equal((await submit(item)).status, 200);
+  await eventually(async () => (await row(handYes.requestId))?.triage_state === "skipped");
+  await stop();
+  await start(false, "owner@example.test", "off");
+  const resendCount = async () => (await events()).filter((e) => e.type === "resend-attempt" || e.type === "resend").length;
+  const before = await resendCount();
+  const handCard = (id) => admin.locator(`article[id="${id}"]`);
+  await admin.goto(base + "/admin/pipeline");
+  await handCard(handNo.requestId).getByRole("button", { name: "Not a fit" }).click();
+  await admin.getByText(/Marked as not a fit \(now under Declined\)\. No email went out/).waitFor();
+  assert.equal((await row(handNo.requestId)).status, "Declined");
+  const noMailto = await handCard(handNo.requestId).getByRole("link", { name: "Open in my mail app" }).getAttribute("href");
+  assert.match(noMailto, /^mailto:buyer-hand-no%40example\.test\?subject=About%20your%20review%20request/);
+  await handCard(handNo.requestId).getByRole("button", { name: "I've sent it" }).click();
+  await admin.getByText("Marked as sent by you.").waitFor();
+  assert.equal((await db.query("SELECT provider_id FROM teardown_mail WHERE entry_id=$1 AND kind='declined'", [handNo.requestId])).rows[0].provider_id, "sent by hand");
+  assert.equal(await handCard(handNo.requestId).getByText("declined: Sent by you").count(), 1);
+
+  await handCard(handYes.requestId).getByRole("button", { name: "Accept and reserve week" }).click();
+  await admin.getByText(/Accepted, and the review week is reserved\. No email went out/).waitFor();
+  assert.equal((await row(handYes.requestId)).status, "Accepted");
+  const yesMailto = decodeURIComponent(await handCard(handYes.requestId).getByRole("link", { name: "Open in my mail app" }).getAttribute("href"));
+  assert.match(yesMailto, /\/teardown\/questionnaire\?token=/);
+  assert.equal(await handCard(handYes.requestId).getByRole("button", { name: /Retry/ }).count(), 0, "No retry while automatic email is off");
+  await handCard(handYes.requestId).getByRole("button", { name: "I've sent it" }).click();
+  await admin.getByText("Marked as sent by you.").waitFor();
+  await handCard(handYes.requestId).getByRole("button", { name: "Queue without questionnaire" }).click();
+  await admin.getByText("Teardown queued.").waitFor();
+  const yesCard = handCard(handYes.requestId);
+  await yesCard.getByLabel("Video URL").fill("https://video.example.test/by-hand");
+  await yesCard.getByLabel("The one fix I'd make first, and why").fill("Chase every quote on day three, because most go quiet");
+  await yesCard.getByRole("button", { name: "Email the review" }).click();
+  await admin.getByText(/Review saved\. No email went out/).waitFor();
+  assert.equal((await row(handYes.requestId)).status, "Teardown queued");
+  const reviewMailto = decodeURIComponent(await handCard(handYes.requestId).getByRole("link", { name: "Open in my mail app" }).getAttribute("href"));
+  assert.match(reviewMailto, /video\.example\.test\/by-hand/);
+  await handCard(handYes.requestId).getByRole("button", { name: "I've sent it" }).click();
+  await admin.getByText("Marked as sent by you.").waitFor();
+  assert.equal((await row(handYes.requestId)).status, "Teardown sent");
+  assert.equal(await resendCount(), before, "Nothing reaches Resend while automatic email is off");
+  console.log("PASS: browser intake and triage, scanner-safe accept, questionnaire, changed email held, video retry without duplicates, booked status, review offer and scope email, delivery stages with Friday outcome to close, capacity race, decline, signed-link expiry/tampering, duplicate form, optional AI, and sending by hand while automatic email is off.");
 } catch (error) {
   console.error(logs);
   throw error;

@@ -58,7 +58,11 @@ Rules:
 - Be economical: a few searches and fetches per item at most, and skip an item rather than dig. If the site won't load or little is public, say so and work from the form answers.
 - Don't invent evidence. Mark anything uncertain as uncertain.
 
-Then judge fit against the criteria provided and pick the one first fix that would save the most hours or recover the most lost enquiries, based on what you found.
+Then judge fit against the criteria provided and draft what Zane's free review video would cover:
+- the one fix he'd make first, the one that would save the most hours or recover the most lost enquiries, and why;
+- three other improvements he'd recommend for the business, most valuable first, each one line;
+- what he could realistically build with them in one paid week. Keep it to one process with one trigger and one outcome, normally no more than two connected systems, and about 12 hours of work. Write it to follow "By Friday, you'd have".
+Base every point on what you found. If nothing is worth building, say so in "oneWeek".
 
 Finish with only a JSON object, no other text, with these keys:
 - "research": findings for items 1-6, short plain sentences, at most 1000 characters (empty string if no website)
@@ -66,6 +70,8 @@ Finish with only a JSON object, no other text, with these keys:
 - "salesJourney": item 8, at most 500 characters (empty string if no website)
 - "fitNote": your fit judgement against the criteria and why, at most 500 characters
 - "firstFix": the first fix you would make and why, at most 500 characters
+- "improvements": an array of exactly three other improvements, each at most 200 characters
+- "oneWeek": what could be built in one week, written to follow "By Friday, you'd have", at most 300 characters (empty string if it doesn't need a paid build)
 - "suggestedWeek": one of the supplied ISO Monday dates (a suggestion, not a reservation)
 - "sources": up to 8 URLs you actually used`;
 
@@ -98,7 +104,11 @@ function parseDraft(message: Anthropic.Beta.BetaMessage, weeks: string[]) {
   const fit = [draft.fitNote.trim(), research && `What I found: ${research}`, offer && `Offer: ${offer}`,
     journey && `Sales journey (inferred from outside): ${journey}`, sources.length ? `Sources: ${sources.join(" ")}` : ""]
     .filter(Boolean).join("\n\n");
-  return { fit, firstFix: draft.firstFix.trim(), week: draft.suggestedWeek };
+  // Older or partial drafts still save: these two are helpful, not required.
+  const improvements = Array.isArray(draft.improvements)
+    ? draft.improvements.map((i) => part(i, 300)).filter(Boolean).slice(0, 3) : [];
+  const oneWeek = part(draft.oneWeek, 450).replace(/^by friday,?\s*(you'?d have\s*)?/i, "") || null;
+  return { fit, firstFix: draft.firstFix.trim(), improvements, oneWeek, week: draft.suggestedWeek };
 }
 
 export async function draftTriage(id: string) {
@@ -156,8 +166,9 @@ export async function draftTriage(id: string) {
 
     const draft = parseDraft(message, weeks);
     await db().query(`UPDATE teardown_entries SET triage_state='ready', triage_fit=$2,
-      triage_first_fix=$3, triage_suggested_week=$4, updated_at=now() WHERE id=$1 AND triage_state='pending'`,
-    [id, draft.fit, draft.firstFix, draft.week]);
+      triage_first_fix=$3, triage_suggested_week=$4, triage_improvements=$5, triage_one_week=$6,
+      updated_at=now() WHERE id=$1 AND triage_state='pending'`,
+    [id, draft.fit, draft.firstFix, draft.week, draft.improvements, draft.oneWeek]);
   } catch (error) {
     console.error("Triage failed:", error instanceof Error ? error.message : "unknown error");
     await db().query("UPDATE teardown_entries SET triage_state='failed', updated_at=now() WHERE id=$1 AND triage_state='pending'", [id]);

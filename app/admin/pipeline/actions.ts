@@ -7,8 +7,8 @@ import { provision } from "@/lib/live/workspace";
 import { decisionToken, endSession, isAdmin, startSession } from "@/lib/pipeline/security";
 import { decide, markBooked, prepareTeardown, queue, stopContact, type MailKind } from "@/lib/pipeline/store";
 import { httpsUrl, uuid } from "@/lib/pipeline/input";
-import { deliver, followupReady } from "@/lib/pipeline/mail";
-import { parseOffer } from "@/lib/pipeline/offer";
+import { deliver, followupReady, markSentByHand } from "@/lib/pipeline/mail";
+import { parseReview } from "@/lib/pipeline/offer";
 
 const path = "/admin/pipeline";
 function done(message: string, id?: string): never {
@@ -37,7 +37,6 @@ export async function recordDecision(form: FormData) {
   const action = token ? decisionToken(token) : { id: String(form.get("id")), decision: form.get("decision") };
   if (!action || !uuid.test(action.id) || (action.decision !== "accept" && action.decision !== "decline")) done("invalid");
   const { id, decision } = action;
-  if (!followupReady(decision)) done("setup", id);
   let changed: boolean;
   try {
     changed = await decide(id, decision);
@@ -45,6 +44,8 @@ export async function recordDecision(form: FormData) {
     done("error", id);
   }
   if (!changed) done("unchanged", id);
+  // With automatic follow-up email off, the decision still saves; Zane sends the email by hand.
+  if (!followupReady(decision)) done(decision === "accept" ? "accepted-by-hand" : "declined-by-hand", id);
   const sent = await deliver(id, decision === "accept" ? "accepted" : "declined").catch(() => false);
   done(sent ? "decision-sent" : "decision-pending", id);
 }
@@ -71,13 +72,18 @@ export async function manageEntry(form: FormData) {
   if (op === "send") {
     const url = httpsUrl(form.get("video"));
     if (!url) done("bad-link", id);
-    const offer = parseOffer(form);
-    if (offer === "invalid") done("bad-offer", id);
-    if (!followupReady("teardown")) done("setup", id);
-    const prepared = await prepareTeardown(id, url, offer).catch(() => false);
+    const review = parseReview(form);
+    if (review === "invalid") done("bad-offer", id);
+    const prepared = await prepareTeardown(id, url, review).catch(() => false);
     if (!prepared) done("unchanged", id);
+    if (!followupReady("teardown")) done("review-by-hand", id);
     const sent = await deliver(id, "teardown").catch(() => false);
     done(sent ? "video-sent" : "video-pending", id);
+  }
+  if (op === "hand-sent") {
+    const kind = form.get("kind");
+    const marked = await markSentByHand(id, kind as MailKind).catch(() => false);
+    done(marked ? "hand-sent" : "unchanged", id);
   }
   if (op === "retry") {
     const kind = form.get("kind");

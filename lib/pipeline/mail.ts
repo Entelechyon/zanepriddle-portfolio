@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { PoolClient } from "pg";
 import { db, transaction } from "./db";
 import { pipeline } from "./config";
 import { replyDue } from "./dates";
@@ -37,35 +38,73 @@ function payload(entry: Entry, kind: MailKind) {
   if (testMail() && !req.email.toLowerCase().endsWith(".test")) return null;
   if (isIntake ? !testMail() && !productionMail()
     : !followupReady(kind === "accepted" ? "accept" : kind === "declined" ? "decline" : "teardown")) return null;
-  const base = origin();
   const from = testMail() ? "Built-In Growth Test <onboarding@resend.dev>"
     : process.env.TEARDOWN_FROM_EMAIL || "Zane Priddle <zane@zanepriddle.com>";
   const to = testMail() ? "delivered@resend.dev" : isAlert ? contact() : req.email;
   const reply_to = testMail() ? undefined : isAlert ? req.email : contact();
 
-  let copy;
+  const copy = copyFor(entry, kind);
+  if (!copy) return null;
+  return { from, to: [to], reply_to, ...copy };
+}
+
+function copyFor(entry: Entry, kind: MailKind) {
+  const req = entry.request;
+  const base = origin();
   if (kind === "alert") {
     const decisions = base && signingReady() ? (["accept", "decline"] as const).map((decision) => {
       const token = makeToken(entry.id, decision, tokenExpiry(entry.created_at, pipeline.decisionDays));
       return `${decision === "accept" ? "Accept" : "Not a fit"}: ${base}/admin/pipeline/decision?token=${token}`;
     }) : [];
     if (base) decisions.push(`Pipeline: ${base}/admin/pipeline#${entry.id}`);
-    copy = intakeAlert(req, decisions);
+    return intakeAlert(req, decisions);
   } else if (kind === "confirmation") {
-    copy = intakeConfirmation(req, entry.created_at);
+    return intakeConfirmation(req, entry.created_at);
   } else if (kind === "accepted") {
-    if (!base || !entry.decided_at || !entry.teardown_week) return null;
+    if (!base || !signingReady() || !entry.decided_at || !entry.teardown_week) return null;
     const token = makeToken(entry.id, "questionnaire", tokenExpiry(entry.decided_at, pipeline.questionnaireDays));
-    copy = acceptedCopy(req.name, entry.teardown_week, `${base}/teardown/questionnaire?token=${token}`, contact());
+    return acceptedCopy(req.name, entry.teardown_week, `${base}/teardown/questionnaire?token=${token}`, contact());
   } else if (kind === "declined") {
-    copy = declinedCopy(req.name, contact());
+    return declinedCopy(req.name, contact());
   } else {
     if (!entry.video_url) return null;
-    const offer = entry.review_finding && entry.review_friday && entry.review_proof
-      ? { finding: entry.review_finding, friday: entry.review_friday, proof: entry.review_proof } : null;
-    copy = teardownCopy(req.name, entry.video_url, offer, contact());
+    const review = entry.review_finding ? {
+      fix: entry.review_finding,
+      improvements: entry.review_improvements ?? [],
+      week: entry.review_friday && entry.review_proof ? { friday: entry.review_friday, proof: entry.review_proof } : null,
+    } : null;
+    return teardownCopy(req.name, entry.video_url, review, contact());
   }
-  return { from, to: [to], reply_to, ...copy };
+}
+
+const handKinds: MailKind[] = ["accepted", "declined", "teardown"];
+export type HandDraft = { to: string; subject: string; text: string };
+// The email as the client would get it, for Zane to send from his own mail app
+// while automatic follow-up email is off.
+export function handDraft(entry: Entry, kind: MailKind): HandDraft | null {
+  if (!handKinds.includes(kind) || entry.contact_stopped_at) return null;
+  const copy = copyFor(entry, kind);
+  return copy ? { to: entry.request.email, subject: copy.subject, text: copy.text } : null;
+}
+
+// Zane sent it himself: record it as sent so the next steps open, exactly as a
+// Resend delivery would.
+export async function markSentByHand(entryId: string, kind: MailKind): Promise<boolean> {
+  if (!handKinds.includes(kind)) return false;
+  return transaction(async (c) => {
+    const r = await c.query(`UPDATE teardown_mail SET sent_at=now(), provider_id='sent by hand', last_error=NULL, lease_until=NULL
+      WHERE entry_id=$1 AND kind=$2 AND sent_at IS NULL AND first_attempt_at IS NULL RETURNING kind`, [entryId, kind]);
+    if (!r.rowCount) return false;
+    if (kind === "teardown") await markTeardownSent(c, entryId);
+    return true;
+  });
+}
+async function markTeardownSent(c: PoolClient, entryId: string) {
+  await c.query(`
+    UPDATE teardown_entries SET status='Teardown sent', teardown_sent_at=now(), updated_at=now(),
+      next_action='Wait for a reply; if they want the week, send the job sheet and booking link', due_date=$2
+    WHERE id=$1 AND status='Teardown queued'
+  `, [entryId, replyDue()]);
 }
 
 export async function deliver(entryId: string, kind: MailKind): Promise<boolean> {
@@ -132,11 +171,7 @@ export async function deliver(entryId: string, kind: MailKind): Promise<boolean>
   await transaction(async (c) => {
     await c.query(`UPDATE teardown_mail SET sent_at=now(), provider_id=$3, last_error=NULL, lease_until=NULL
       WHERE entry_id=$1 AND kind=$2 AND sent_at IS NULL`, [entryId, kind, providerId]);
-    if (kind === "teardown") await c.query(`
-      UPDATE teardown_entries SET status='Teardown sent', teardown_sent_at=now(), updated_at=now(),
-        next_action='Wait for a reply; if they want the week, send the job sheet and booking link', due_date=$2
-      WHERE id=$1 AND status='Teardown queued'
-    `, [entryId, replyDue()]);
+    if (kind === "teardown") await markTeardownSent(c, entryId);
   });
   return true;
 }

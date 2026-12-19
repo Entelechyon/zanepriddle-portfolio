@@ -43,7 +43,9 @@ export async function source(entryId: string, callAt: Date | null): Promise<Work
   if (!entry) throw new Error("No such entry");
   return {
     id: entry.id, website: entry.request.website, sell: entry.request.sell, task: entry.request.task, source: entry.request.source,
-    triageFit: entry.triage_fit, firstFix: entry.triage_first_fix, questionnaire: entry.questionnaire,
+    triageFit: entry.triage_fit, firstFix: entry.review_finding ?? entry.triage_first_fix, questionnaire: entry.questionnaire,
+    improvements: entry.review_improvements ?? entry.triage_improvements,
+    oneWeek: entry.review_friday ?? entry.triage_one_week,
     callAt: callAt ? callAt.toISOString() : null,
   };
 }
