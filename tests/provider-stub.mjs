@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 
-if (process.env.PIPELINE_EMAIL_MODE !== "test" || process.env.RESEND_API_KEY !== "local-stub" ||
+// "off" runs the app with automatic follow-up email off; the stubs still catch every request.
+if (!["test", "off"].includes(process.env.PIPELINE_EMAIL_MODE) || process.env.VERCEL_ENV || process.env.RESEND_API_KEY !== "local-stub" ||
   !process.env.PIPELINE_TEST_LOG) throw new Error("Provider stubs require a local test run.");
 const realFetch = globalThis.fetch;
 const mail = new Map();

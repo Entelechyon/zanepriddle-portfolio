@@ -6,6 +6,8 @@ import { logout, manageEntry, recordDecision } from "./actions";
 import { Login } from "./login";
 import { DeliveryControls, deliveryResults } from "./delivery";
 import { WorkspacePanel, workspaceResults } from "./workspace";
+import { HandSend } from "./hand-send";
+import { followupReady } from "@/lib/pipeline/mail";
 import { listWorkspaces, type Workspace } from "@/lib/live/workspace";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +17,11 @@ const results: Record<string, string> = {
   invalid: "This action or link is invalid.",
   "bad-link": "Paste a valid HTTPS video link.",
   "bad-offer": "Fill in the one fix first. For the week, fill in both lines or leave both empty.",
-  setup: "Sending is not configured or the follow-up copy has not been enabled.",
+  setup: "Nothing was sent: automatic email is off.",
+  "accepted-by-hand": "Accepted, and the review week is reserved. No email went out because automatic email is off: send the acceptance email yourself from the yellow box on this request (it's now under Accepted), then press “I've sent it”.",
+  "declined-by-hand": "Marked as not a fit (now under Declined). No email went out because automatic email is off: send the reply yourself from the yellow box on this request if you want to, then press “I've sent it”.",
+  "review-by-hand": "Review saved. No email went out because automatic email is off: send it yourself from the yellow box on this request, then press “I've sent it” to move it to Teardown sent.",
+  "hand-sent": "Marked as sent by you.",
   unchanged: "Nothing changed. This entry may have moved already or still need its acceptance email.",
   error: "The action could not be saved. Check the pipeline before trying again.",
   "decision-sent": "Decision saved and email accepted by Resend.",
@@ -106,12 +112,14 @@ function Card({ entry, mail, overdue, workspace }: { entry: Entry; mail: MailRow
       <button className={button}>Mark call booked</button>
     </form>}
     <WorkspacePanel entry={entry} workspace={workspace} />
+    <HandSend entry={entry} mail={mail} />
     <DeliveryControls entry={entry} />
     <details open={mail.some((m) => !m.sent_at)} className="space-y-2">
       <summary className="cursor-pointer font-semibold">Email delivery</summary>
       {mail.map((m) => <div key={m.kind} className="flex flex-wrap items-center gap-2 text-sm">
-        <span>{m.kind}: {m.sent_at ? "Accepted by Resend" : m.last_error || "Pending"}</span>
+        <span>{m.kind}: {m.sent_at ? (m.provider_id === "sent by hand" ? "Sent by you" : "Accepted by Resend") : m.last_error || "Not sent"}</span>
         {!m.sent_at && !m.last_error?.startsWith("Retry window closed") && (!entry.contact_stopped_at || m.kind === "alert") &&
+          (followupReady("decline") || !["accepted", "declined", "teardown"].includes(m.kind)) &&
           <form action={manageEntry} className="inline">
             <input type="hidden" name="id" value={entry.id} />
             <input type="hidden" name="kind" value={m.kind} />
@@ -156,7 +164,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
       <div><h1 className="text-3xl font-bold">Built-In Growth pipeline</h1><p>Teardown requests · Melbourne time</p></div>
       <form action={logout}><button className={button}>Sign out</button></form>
     </header>
-    {result && <p role="status" className="rounded border bg-white p-3">{result}</p>}
+    {result && <p role="status" className="rounded border-2 border-stone-800 bg-white p-4 font-semibold">{result}</p>}
     {entries.some(late) && <section className="grid gap-3">
       <h2 className="text-2xl font-bold">Overdue</h2>{entries.filter(late).map(card)}
     </section>}

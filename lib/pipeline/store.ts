@@ -24,7 +24,7 @@ export type Delivery = {
   /** The one fix first, and why. */
   review_finding: string | null; review_improvements: string[] | null; review_friday: string | null; review_proof: string | null;
 };
-export type MailRow = { kind: MailKind; sent_at: Date | null; last_error: string | null };
+export type MailRow = { kind: MailKind; sent_at: Date | null; last_error: string | null; first_attempt_at: Date | null; provider_id: string | null };
 const columns = `id, request, status, next_action, due_date::text, teardown_week::text, created_at, decided_at,
   triage_state, triage_fit, triage_first_fix, triage_improvements, triage_one_week, triage_suggested_week::text, questionnaire, video_url, contact_stopped_at,
   prototype_at, week_ends::text, payment_link, payment_link_sent_at, paid_at, week_done_at,
@@ -38,7 +38,7 @@ export async function listEntries() {
   return (await db().query<Entry>("SELECT " + columns + " FROM teardown_entries ORDER BY due_date NULLS LAST, created_at, id")).rows;
 }
 export async function listMail() {
-  return (await db().query<MailRow & { entry_id: string }>("SELECT entry_id, kind, sent_at, last_error FROM teardown_mail")).rows;
+  return (await db().query<MailRow & { entry_id: string }>("SELECT entry_id, kind, sent_at, last_error, first_attempt_at, provider_id FROM teardown_mail")).rows;
 }
 async function enqueue(c: PoolClient, id: string, kinds: MailKind[]) {
   await c.query("INSERT INTO teardown_mail(entry_id,kind) SELECT $1, unnest($2::text[])", [id, kinds]);
