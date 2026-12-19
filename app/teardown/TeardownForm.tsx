@@ -88,7 +88,7 @@ export default function TeardownForm() {
       {/* Spam trap: hidden from people, filled in by bots. */}
       <input type="text" name="company" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
       <p className="text-sm text-[#625e55]">
-        I use your answers only to prepare your teardown.{" "}
+        I use your answers only to prepare your review.{" "}
         <Link href="/privacy" className="underline underline-offset-2 hover:text-[#a7482f]">
           Privacy notice
         </Link>

@@ -13,11 +13,11 @@ Thanks for sending this through. I've got it, and I read every one myself.
 
 Here's what happens next:
 
-1. By ${replyByDate(created)} I'll email to say whether I can help, and which week your teardown is in.
+1. By ${replyByDate(created)} I'll email to say whether I can help, and which week your review is in.
 2. That week you'll get a five-minute video: the one fix I'd make first, and one question for you.
 3. If you want it built, we'll book your first week. If not, keep the video and use it.
 
-If you'd like a sharper teardown, reply to this email with a line or two on any of these. They're optional:
+If you'd like a sharper review, reply to this email with a line or two on any of these. They're optional:
 
 - What made you look at this now?
 - What have you already tried, and what happened?
@@ -44,7 +44,7 @@ export function intakeAlert(req: TeardownRequest, links: string[]): Copy {
   };
 }
 export function intakeConfirmation(req: TeardownRequest, created: Date): Copy {
-  return { subject: "Got your teardown request", text: confirmationText(req, created) };
+  return { subject: "Got your website and workflow review request", text: confirmationText(req, created) };
 }
 
 // Follow-up copy drafted from the onboarding doc for Zane's review. Stays off until
@@ -54,10 +54,10 @@ const signoff = (contact: string) => `\n\nZane Priddle\nBuilt-In Growth\n${conta
 
 export function acceptedCopy(name: string, week: string, questionnaire: string, contact: string): Copy {
   return {
-    subject: `Your teardown is booked for the week starting ${dateLabel(week)}`,
+    subject: `Your free review is booked for the week starting ${dateLabel(week)}`,
     text: `Hi ${first(name)},
 
-Good news: I can help, and your teardown is booked for the week starting ${dateLabel(week)}.
+Good news: I can help, and your free website and workflow review is booked for the week starting ${dateLabel(week)}.
 
 To make it worth your time, answer a few quick questions before then:
 ${questionnaire}
@@ -67,20 +67,20 @@ You can also just reply to this email with your answers. The more specific you a
 }
 export function declinedCopy(name: string, contact: string): Copy {
   return {
-    subject: "About your teardown request",
+    subject: "About your review request",
     text: `Hi ${first(name)},
 
-Thanks for sending this through. I’ve read it, and I don’t think I’m the right person for this one, so I won’t put it in the teardown queue.
+Thanks for sending this through. I’ve read it, and I don’t think I’m the right person for this one, so I won’t put it in the review queue.
 
 I’m glad you asked, and I hope the business has a good year.` + signoff(contact),
   };
 }
 export function teardownCopy(name: string, video: string, booking: string, contact: string): Copy {
   return {
-    subject: "Your teardown is ready",
+    subject: "Your website and workflow review is ready",
     text: `Hi ${first(name)},
 
-Here’s your teardown, about five minutes: the one fix I’d make first, and one question for you.
+Here’s your website and workflow review, a video of about five minutes: the one fix I’d make first, and one question for you.
 ${video}
 
 The fix is yours to use, whatever you decide.

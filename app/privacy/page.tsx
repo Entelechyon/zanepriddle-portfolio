@@ -29,7 +29,7 @@ export default function PrivacyPage() {
 
           <h2 className={h2}>What I collect</h2>
           <ul className={ul}>
-            <li>What you type into the teardown form: name, email, website if you give one, and your answers about your business.</li>
+            <li>What you type into the review request form: name, email, website if you give one, and your answers about your business.</li>
             <li>Whether you ticked the box for occasional updates.</li>
             <li>Anything you send me afterwards, such as replies, screen recordings or access to your systems if we work together.</li>
             <li>Basic technical logs kept by my hosting provider, such as the time of a request.</li>
@@ -37,7 +37,7 @@ export default function PrivacyPage() {
 
           <h2 className={h2}>Why</h2>
           <ul className={ul}>
-            <li>To decide whether I can help, prepare your teardown and reply to you.</li>
+            <li>To decide whether I can help, prepare your review and reply to you.</li>
             <li>If we work together, to deliver and support what we agree.</li>
             <li>Only if you ticked the box, to send occasional updates. You can unsubscribe from any of them.</li>
           </ul>
@@ -49,7 +49,7 @@ export default function PrivacyPage() {
             <li>Vercel hosts this site and its form.</li>
             <li>Resend delivers the emails the form sends.</li>
             <li>Kit holds the updates list, only if you opted in.</li>
-            <li>AI tools that I may use to help analyse your answers and prepare your teardown or build.</li>
+            <li>AI tools that I may use to help analyse your answers and prepare your review or build.</li>
           </ul>
           <p className={p}>
             Some of these services store data outside Australia, including in the United States.
@@ -58,7 +58,7 @@ export default function PrivacyPage() {
           <h2 className={h2}>Your choices</h2>
           <p className={p}>
             You can ask to see, correct or delete what I hold about you by emailing
-            zane@zanepriddle.com. I keep teardown requests only as long as they’re useful for our
+            zane@zanepriddle.com. I keep review requests only as long as they’re useful for our
             conversation and my business records. If you’re unhappy with how I’ve handled your
             details, tell me first. You can also contact the Office of the Australian Information
             Commissioner at oaic.gov.au.

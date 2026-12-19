@@ -76,7 +76,7 @@ export default function Home() {
           </p>
           <div className="mt-10">
             <Link href="/teardown" className={ctaClass}>
-              Get my free teardown
+              Get my free review
             </Link>
           </div>
         </div>
@@ -113,8 +113,13 @@ export default function Home() {
           <div>
             <h2 className={h2Class}>Who I am</h2>
             <p className="mt-4 text-lg leading-relaxed text-[#2f2c27]">
-              I’m Zane, based in Melbourne. I built Editorial Desk, a working publishing system,
-              and Placement Desk, and designed the operating system for a labour hire business.
+              I’m Zane, based in Melbourne. I’ve built over 50 websites, along with membership
+              sites and all sorts of systems behind them. None of it was at big commercial scale,
+              and I built each one myself.
+            </p>
+            <p className="mt-4 text-lg leading-relaxed text-[#2f2c27]">
+              Most recently I built Editorial Desk, a working publishing system, and designed the
+              operating system for a labour hire business.
             </p>
             <p className="mt-4 text-lg leading-relaxed text-[#2f2c27]">
               I work the way a forward-deployed engineer does: inside your business, building while
@@ -196,7 +201,7 @@ export default function Home() {
       </section>
       <section className={`${sectionClass} bg-[#e8e1d5]`}>
         <div className="mx-auto max-w-[56rem]">
-          <h2 className={h2Class}>Start with a free teardown</h2>
+          <h2 className={h2Class}>Start with a free website and workflow review</h2>
           <p className="mt-5 text-lg leading-relaxed text-[#2f2c27]">
             Tell me about your business and the job that eats your week. If I can help, you get a
             five-minute video with:
@@ -206,12 +211,12 @@ export default function Home() {
             <li>One question that tells us both whether the first week is worth it for you</li>
           </ul>
           <p className="mt-6 text-base text-[#625e55]">
-            I read every request and do 5 teardowns a week. If yours isn’t something I can help
+            I read every request and do 5 reviews a week. If yours isn’t something I can help
             with, I’ll tell you so rather than send a video.
           </p>
           <div className="mt-10">
             <Link href="/teardown" className={ctaClass}>
-              Get my free teardown
+              Get my free review
             </Link>
           </div>
         </div>
