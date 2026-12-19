@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { live } from "@/lib/live/config";
 import { callState, refreshDraft } from "@/lib/live/call";
+import { draftWrapup, wrapupDue, wrapupState } from "@/lib/live/wrapup";
 import { uuid } from "@/lib/pipeline/input";
 import { isAdmin } from "@/lib/pipeline/security";
 
@@ -10,5 +11,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   if (!live.enabled() || !uuid.test(id) || !await isAdmin()) return new Response("Not found", { status: 404 });
   after(() => refreshDraft(id).catch((error) => console.error("draft", String(error))));
-  return Response.json(await callState(id), { headers: { "Cache-Control": "no-store" } });
+  // Once the notetaker has left, draft the after-call list (once).
+  if (await wrapupDue(id)) after(() => draftWrapup(id).catch((error) => console.error("wrapup", String(error))));
+  const [state, afterCall] = await Promise.all([callState(id), wrapupState(id)]);
+  return Response.json({ ...state, afterCall }, { headers: { "Cache-Control": "no-store" } });
 }

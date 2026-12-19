@@ -44,6 +44,7 @@ Set these in Vercel (Production), then redeploy:
 | `RECALL_WEBHOOK_SECRET` | Recall dashboard → Webhooks → workspace secret (starts with `whsec_`). Transcript webhooks without a valid signature are refused. |
 | Blob store | Vercel → project → Storage → Create → Blob, access **Private**, connected to this project. Vercel adds the credentials. |
 | `LIVE_DRAFT_MODEL` | Optional. Default `claude-opus-5-5`. Roughly US$5-10 of tokens per 90-minute call at one draft every ~45 seconds (estimate, not measured). `claude-sonnet-5-5` would be about half that. |
+| `LIVE_WRAPUP_MODEL` | Optional. Default `claude-opus-5-5`, medium effort. Drafts the after-call list once per call (estimate: under US$1 a call, not measured). |
 | `LIVE_TRANSCRIPT_DAYS` | Optional. Default 30. |
 | `NTFY_TOPIC` | A long random topic name; subscribe to it in the ntfy app. `NTFY_SERVER` defaults to `https://ntfy.sh`. |
 | `LIVE_REPO_OWNER`, `LIVE_STARTER_REPO`, `LIVE_SITE_ORIGIN` | Defaults: `Entelechyon`, `Entelechyon/built-in-growth-starter`, `https://zanepriddle.com`. |
@@ -67,3 +68,19 @@ Press **Make workspace again** first: every step is safe to repeat and only redo
 | Notetaker fails | Remove it and type or paste notes into the live call page (or dictate locally with Handy and paste). The draft works the same. |
 | Video not saved | You get a phone alert after ~2 hours of failed tries. Download it from the Recall dashboard within 72 hours of the call. |
 | Whole system down | Run the call with the starter cloned locally: `scripts/local-build.sh` in the starter does the same build-and-verify loop on your Mac. |
+
+## After the call
+
+When you press **Remove notetaker**, the live call page drafts the after-call list: final job sheet, meeting summary, "what we agreed" email, the first-call test (Test 1), payment email, outstanding access, tonight's tasks, tomorrow's check-in agenda, and the pipeline update. Each item waits for your **Approve**. Approved emails open in your own mail app; the site never sends them.
+
+**The fee becomes payable only when you answer "Yes: shown and passed on the call" for Test 1.** A passing build is shown as evidence but never counts on its own. Until you answer, there is no payment email and the pipeline doesn't move. "No: not shown" closes the entry with no charge.
+
+**What goes to Claude.** The after-call draft gets no transcript: only the research briefing, the frozen job sheet, the call's working draft (without the example messages), proposed changes and build results. Before anything is sent, during the call or after it, speakers become "Speaker 1, 2...", and emails, phone numbers, street addresses and the enquirer's and speakers' names are replaced with [email], [phone], [address] and [name] (`lib/live/redact.ts`). This catches the common cases, not every one: keep customer details off the call (example data only).
+
+**How long it's kept.** The drafted list and your edits are deleted with the call's transcript: 30 days after consent, or the longer date the client agreed to (checked every 15 minutes). What stays: your Test 1 answer, which items you approved and when, the pipeline status, and the frozen job sheet (business facts, also in the client repo). Emails you send stay in your own mailbox under its own retention.
+
+**Notetaker:** keep it off for real calls until a lawyer has reviewed the consent wording and the data flow. Type notes into the live call page instead; the list drafts from them the same way (**Draft the after-call list now**).
+
+No notetaker? Press **Draft the after-call list now**. If drafting fails, fill the PR 9 templates by hand (`lib/pipeline/delivery-copy.ts` and the pipeline page's email buttons).
+
+Needs migration `008-after-call.sql` before deploy.

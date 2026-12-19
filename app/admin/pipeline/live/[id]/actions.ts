@@ -5,6 +5,7 @@ import { addProposal, addTranscript, ensureCall, botAction, confirmDefaults, con
 import { uuid } from "@/lib/pipeline/input";
 import { isAdmin } from "@/lib/pipeline/security";
 import { setRetention } from "@/lib/live/recordings";
+import { approveItem, draftWrapup, reopenItem, WrapupError } from "@/lib/live/wrapup";
 
 type Result = { ok: boolean; message: string };
 
@@ -14,7 +15,7 @@ async function guard(id: unknown): Promise<string> {
 }
 
 const fail = (error: unknown, fallback: string): Result => ({
-  ok: false, message: error instanceof ScopeError || error instanceof Error ? `${fallback} ${error.message}` : fallback,
+  ok: false, message: error instanceof ScopeError || error instanceof WrapupError || error instanceof Error ? `${fallback} ${error.message}` : fallback,
 });
 
 export async function notetaker(id: string, op: "send" | "consent" | "pause" | "resume" | "end"): Promise<Result> {
@@ -77,4 +78,26 @@ export async function retention(id: string, op: "keep-12-months" | "default" | "
   await setRetention(entry, op, typeof note === "string" ? note.trim().slice(0, 300) : "");
   const said = { "keep-12-months": "Recording kept for 12 months from the call.", default: "Back to deleting after 30 days.", "marketing-ok": "Marketing permission recorded.", "marketing-no": "Marketing permission removed." };
   return { ok: true, message: said[op] };
+}
+
+const itemKeys = ["job-sheet", "summary", "agreed-email", "test-1", "payment-email", "access", "tonight", "check-in", "pipeline"];
+
+/** The after-call list: draft it (again), approve an item with edits, or reopen one to edit. Sends nothing. */
+export async function afterCall(id: string, op: "draft" | "approve" | "reopen", key = "", edits: { text?: string; subject?: string; body?: string; answer?: string } = {}): Promise<Result> {
+  const entry = await guard(id);
+  try {
+    if (op === "draft") {
+      const ran = await draftWrapup(entry, true);
+      return { ok: ran, message: ran ? "After-call list drafted. Nothing is sent until you approve it." : "Couldn't draft the list. Try again, or use the PR 9 templates by hand." };
+    }
+    if (!itemKeys.includes(key) || typeof edits !== "object" || edits === null) return { ok: false, message: "Invalid." };
+    if (op === "approve") return { ok: true, message: await approveItem(entry, key, edits) };
+    if (op === "reopen") {
+      await reopenItem(entry, key);
+      return { ok: true, message: "Reopened for editing." };
+    }
+    return { ok: false, message: "Unknown action." };
+  } catch (error) {
+    return fail(error, "Not saved.");
+  }
 }

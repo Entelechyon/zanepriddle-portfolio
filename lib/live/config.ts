@@ -28,6 +28,8 @@ export const live = {
   recallWebhookSecret: () => env("RECALL_WEBHOOK_SECRET"),
   // The running draft during the call.
   draftModel: () => env("LIVE_DRAFT_MODEL") || "claude-opus-5-5",
+  // The after-call list, drafted once when the call ends.
+  wrapupModel: () => env("LIVE_WRAPUP_MODEL") || "claude-opus-5-5",
   draftSeconds: () => Math.max(20, Number(env("LIVE_DRAFT_SECONDS")) || 45),
   transcriptDays: () => Math.max(1, Number(env("LIVE_TRANSCRIPT_DAYS")) || 30),
   ntfyTopic: () => env("NTFY_TOPIC"),

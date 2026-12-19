@@ -11,6 +11,8 @@ import { commitFiles } from "./github";
 import { createBot, leaveCall, pauseRecording, resumeRecording, startRecording } from "./recall";
 import { casesJson, checkCases, jobSheetText, lockJson, proposedChangesText, sha256, type Draft } from "./scope";
 import { getWorkspace, source } from "./workspace";
+import { getEntry } from "../pipeline/store";
+import { nameWords, redact, speakerLabels } from "./redact";
 
 export type CallRow = {
   entry_id: string; bot_id: string | null; bot_state: string; endpoint_token: string; consent_at: Date | null;
@@ -89,11 +91,15 @@ export async function refreshDraft(entryId: string, force = false) {
     const lines = (await db().query<{ speaker: string | null; text: string }>(
       "SELECT speaker, text FROM live_transcript WHERE entry_id=$1 AND id <= $2 ORDER BY id", [entryId, call.latest])).rows;
     const ws = await getWorkspace(entryId);
+    // Send only what the draft needs: speakers as numbers, and emails, phone
+    // numbers, street addresses and known names taken out first.
+    const labels = speakerLabels(lines);
+    const names = nameWords([(await getEntry(entryId))?.request.name, ...labels.keys()]);
     const draft = await draftFromTranscript({
-      briefing: briefing(await source(entryId, ws?.call_at ?? null)),
+      briefing: redact(briefing(await source(entryId, ws?.call_at ?? null)), names),
       previous: call.draft,
       scopeVersion: call.scope_version,
-      transcript: lines.map((l) => `${l.speaker ?? "Speaker"}: ${l.text}`).join("\n"),
+      transcript: redact(lines.map((l) => `${labels.get(l.speaker ?? "Speaker")}: ${l.text}`).join("\n"), names),
     });
     await db().query(
       "UPDATE live_calls SET draft=$2, draft_at=now(), draft_through=$3, draft_started_at=NULL, draft_error=NULL, updated_at=now() WHERE entry_id=$1",
@@ -159,8 +165,8 @@ export async function confirmScope(entryId: string, expectVersion: number, jobSh
     }, `Freeze scope v${version}: ${check.count} agreed examples`);
     const casesSha = sha256(cases);
     await db().query("UPDATE live_proposals SET status='built', scope_version=$2 WHERE entry_id=$1 AND status='build-now'", [entryId, version]);
-    await db().query("INSERT INTO live_scopes (entry_id, version, frozen_sha, cases_sha256, cases, note) VALUES ($1,$2,$3,$4,$5,$6)",
-      [entryId, version, frozenSha, casesSha, check.count, note]);
+    await db().query("INSERT INTO live_scopes (entry_id, version, frozen_sha, cases_sha256, cases, note, job_sheet) VALUES ($1,$2,$3,$4,$5,$6,$7)",
+      [entryId, version, frozenSha, casesSha, check.count, note, jobSheet]);
     const changes = proposals.filter((p) => p.scope_version === version && p.status === "built").map((p) => `- ${p.text}`).join("\n");
     const buildId = await startBuild({ entryId, repo: ws.repo, scopeVersion: version, frozenSha, casesSha256: casesSha,
       note: version > 1 && changes ? `Approved changes for scope v${version}:\n${changes}` : "" });

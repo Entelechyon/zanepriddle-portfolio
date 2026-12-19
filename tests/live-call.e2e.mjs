@@ -28,6 +28,11 @@ const draft = {
     { id: "stop", message: "Please stop emailing me", outcome: "stop", needsHuman: true, flags: ["stop-contact"], why: "Asked to stop" },
   ],
 };
+const wrapup = {
+  summary: ["Job: follow up quotes that go quiet", "v1 passed every agreed example in shadow mode"],
+  agreedEmail: { subject: "What we agreed today", body: "Thanks for today.\n\n- Two polite follow-ups, then stop\n- Complaints come to you" },
+  access: ["A test inbox for the follow-ups"], tonight: ["Finish the follow-up wording"], checkIn: ["You click through it yourself"],
+};
 let draftCalls = 0;
 const calls = [];
 let head = "a".repeat(40), commitN = 0;
@@ -42,6 +47,10 @@ const stub = createServer(async (req, res) => {
   if (p.startsWith("/v1/messages")) {
     draftCalls++;
     const sent = JSON.parse(body);
+    if (sent.messages[0].content.includes("Draft the after-call list.")) {
+      return json(200, { id: `msg_${draftCalls}`, type: "message", role: "assistant", model: sent.model, content: [{ type: "text", text: JSON.stringify(wrapup) }],
+        stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 10, output_tokens: 10 } });
+    }
     const later = sent.messages[0].content.includes("<scope_version>1</scope_version>");
     const out = later ? { ...draft, proposedChanges: ["Send an SMS too"] } : draft;
     return json(200, { id: `msg_${draftCalls}`, type: "message", role: "assistant", model: sent.model, content: [{ type: "text", text: JSON.stringify(out) }],
@@ -95,7 +104,7 @@ try {
   const id = randomUUID();
   await db.query(`INSERT INTO teardown_entries (id, request, status, next_action, due_date, triage_state)
     VALUES ($1,$2,'Call booked','First call',current_date,'ready')`,
-  [id, { name: "Test Owner", email: "owner@example.test", website: "https://harbourtest.com.au", sell: "Plumbing", task: "Chasing quotes", source: "Google", updates: false }]);
+  [id, { name: "Jo Citizen", email: "owner@example.test", website: "https://harbourtest.com.au", sell: "Plumbing", task: "Chasing quotes", source: "Google", updates: false }]);
   await db.query(`INSERT INTO live_workspaces (entry_id, repo, call_at, meeting_url, preview_alias, ready_at)
     VALUES ($1,'Entelechyon/client-harbour-test',now(),'https://meet.example/harbour','client-harbour-test-demo.vercel.app',now())`, [id]);
 
@@ -139,6 +148,9 @@ try {
   assert.equal((await signed(token, said("Owner", "Forged"), randomBytes(32))).status, 403);
   assert.equal((await signed("0".repeat(48), said("Owner", "Wrong call"))).status, 200);
   assert.equal(await lines(id), 1);
+  // Personal details said on the call: they must never reach the model.
+  assert.equal((await signed(token, said("Jo Citizen", "Call me on 0412 345 678 or jo@citizen-mail.com , we're at 12 Smith Street"))).status, 200);
+  assert.equal(await lines(id), 2);
 
   // The draft appears from the transcript; numbers are flagged to confirm.
   await page.getByText("We send about 30 quotes a week.").waitFor();
@@ -148,8 +160,11 @@ try {
   assert.equal(draftReq.model, "claude-opus-5-5");
   assert.deepEqual(draftReq.output_config.effort, "low");
   assert.equal(draftReq.fallbacks, "default");
-  assert.match(draftReq.messages[0].content, /Owner: We send about 30 quotes a week\./);
-  assert.ok(!draftReq.messages[0].content.includes("owner@example.test"), "no email sent to the model");
+  assert.match(draftReq.messages[0].content, /Speaker 1: We send about 30 quotes a week\./);
+  assert.match(draftReq.messages[0].content, /Speaker 2: Call me on \[phone\] or \[email\]/);
+  for (const personal of ["owner@example.test", "Jo Citizen", "0412 345 678", "jo@citizen-mail.com", "12 Smith Street"]) {
+    assert.ok(!draftReq.messages[0].content.includes(personal), `${personal} reached the model`);
+  }
   assert.equal(calls.filter((c) => c.url.endsWith("/dispatches")).length, 0, "the draft never starts a build");
 
   // Paste fallback.
@@ -209,13 +224,55 @@ try {
   const kept = await call(id);
   assert.ok(kept.keep_until > new Date(Date.now() + 300 * 86_400_000) && kept.marketing_ok_at);
 
-  // Pause, resume and remove.
+  // v1's build passed (the runner's report, stubbed). Then pause, resume and remove.
+  await db.query("UPDATE live_builds SET status='passed', summary='2/2 agreed examples pass' WHERE entry_id=$1 AND scope_version=1", [id]);
   for (const [label, path] of [["Pause", "pause_recording"], ["Resume", "resume_recording"], ["Remove notetaker", "leave_call"]]) {
     await page.getByRole("button", { name: label, exact: true }).click();
     for (let i = 0; i < 50 && !find((c) => c.url === `/api/v1/bot/bot-1/${path}/`); i++) await sleep(100);
     assert.ok(find((c) => c.url === `/api/v1/bot/bot-1/${path}/`), path);
   }
   await page.getByRole("heading", { name: "Notetaker · ended" }).waitFor();
+
+  // After the call: the list drafts itself once the notetaker has left. Nothing is sent.
+  const before = calls.length;
+  await page.getByText("9 of 9 waiting for you").waitFor({ timeout: 40_000 });
+  const wrapReq = JSON.parse(calls.find((c) => c.url.startsWith("/v1/messages") && c.body.includes("Draft the after-call list.")).body);
+  assert.equal(wrapReq.model, "claude-opus-5-5");
+  assert.equal(wrapReq.output_config.effort, "medium");
+  assert.match(wrapReq.messages[0].content, /Scope v1 passed every agreed example/);
+  assert.match(wrapReq.messages[0].content, /\*\*Scope version:\*\* 2/, "the newest frozen job sheet");
+  for (const personal of ["owner@example.test", "Jo Citizen", "Citizen", "0412", "jo@citizen-mail.com", "Smith Street", "We send about 30 quotes", "Speaker 1"]) {
+    assert.ok(!wrapReq.messages[0].content.includes(personal), `${personal} reached the model (no transcript, no personal details)`);
+  }
+  assert.ok(find((c) => c.url.startsWith("/local-test-topic") && c.headers.title === "After-call list ready"), "phone told");
+  // A passing build alone doesn't make the fee payable: Zane answers Test 1 first.
+  await page.getByText("No payment email yet: answer the first-call test above first.").waitFor();
+  assert.equal(await page.locator("li", { hasText: "Pipeline update" }).getByRole("button").count(), 0);
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Yes: shown and passed on the call" }).click();
+  await page.getByText("Recorded: Test 1 shown and passed on the call.").waitFor();
+  assert.equal((await db.query("SELECT test1 FROM live_wrapups WHERE entry_id=$1", [id])).rows[0].test1, "shown");
+  await page.getByText("Save the Stripe payment link on the pipeline page").waitFor();
+
+  // Approve the email with an edit: it opens in Zane's mail app, addressed to the client.
+  const email = page.locator("li", { hasText: "“What we agreed” email" });
+  const box = email.getByLabel("Email");
+  assert.match(await box.inputValue(), /^Hi Jo,\n\nThanks for today\./);
+  await box.fill(`${await box.inputValue()}\n\nP.S. Edited by Zane.`);
+  await email.getByRole("button", { name: "Approve email" }).click();
+  await page.getByText("Approved. Open it in your mail app").waitFor();
+  const href = await email.getByRole("link", { name: "Open in mail app" }).getAttribute("href");
+  assert.ok(href.startsWith("mailto:owner%40example.test?subject=What%20we%20agreed%20today"), href);
+  assert.match(decodeURIComponent(href), /P\.S\. Edited by Zane\./);
+
+  // The pipeline moves only on Zane's approval.
+  assert.equal((await db.query("SELECT status FROM teardown_entries WHERE id=$1", [id])).rows[0].status, "Call booked");
+  await page.locator("li", { hasText: "Pipeline update" }).getByRole("button", { name: "Approve: mark prototype shown" }).click();
+  await page.getByText("Pipeline moved to Prototype shown.").waitFor();
+  assert.equal((await db.query("SELECT status FROM teardown_entries WHERE id=$1", [id])).rows[0].status, "Prototype shown");
+  await page.getByText("6 of 9 waiting for you").waitFor();
+  const sentOut = calls.slice(before).filter((c) => !c.url.startsWith("/v1/messages") && !c.url.startsWith("/local-test-topic"));
+  assert.deepEqual(sentOut.map((c) => c.url), [], "the after-call list sends nothing anywhere");
 
   // The 15-minute job deletes transcripts past their keep date, not ones the client agreed to keep.
   const other = randomUUID();
@@ -228,6 +285,17 @@ try {
   assert.equal(ran.purged, 1, JSON.stringify(ran));
   assert.equal(await lines(other), 0);
   assert.ok(await lines(id) > 0, "kept: the client agreed to 12 months");
+
+  // Past the keep date, the after-call drafts go with the transcript; the Test 1 answer and approval times stay.
+  await db.query("UPDATE live_calls SET keep_until = now() - interval '1 day' WHERE entry_id=$1", [id]);
+  await fetch(`${base}/api/live/readiness`, { method: "POST", headers: { authorization: `Bearer ${cronSecret}` } });
+  const wrap = (await db.query("SELECT drafts, approved, test1 FROM live_wrapups WHERE entry_id=$1", [id])).rows[0];
+  assert.equal(wrap.drafts, null);
+  assert.equal(wrap.test1, "shown");
+  assert.deepEqual(Object.keys(wrap.approved).sort(), ["agreed-email", "pipeline", "test-1"]);
+  assert.ok(!JSON.stringify(wrap.approved).includes("Edited by Zane"), "edited email text deleted too");
+  assert.equal(await lines(id), 0);
+  await page.getByText("The drafted text was deleted with the call").waitFor();
 
   assert.deepEqual(errors, []);
   console.log("live call: all checks passed");

@@ -61,7 +61,15 @@ export async function purgeRecordings() {
     if (row.video_path && blobReady()) await del(row.video_path);
     await db().query("DELETE FROM live_transcript WHERE entry_id=$1", [row.entry_id]);
     await db().query("UPDATE live_calls SET video_path=NULL WHERE entry_id=$1", [row.entry_id]);
+    await clearWrapup(row.entry_id);
   }
+  // After-call drafts (and Zane's edits to them) follow the call's keep date,
+  // even when the transcript was already gone. The Test 1 answer and approval
+  // times stay: they record what happened, not what was said.
+  const drafts = (await db().query<{ entry_id: string }>(
+    `SELECT w.entry_id FROM live_wrapups w JOIN live_calls c ON c.entry_id = w.entry_id
+     WHERE w.drafts IS NOT NULL AND COALESCE(c.keep_until, COALESCE(c.consent_at, c.created_at) + make_interval(days => $1)) < now()`, [days])).rows;
+  for (const row of drafts) await clearWrapup(row.entry_id);
   // Transcript lines with no call row (pasted before a call existed) follow the default.
   await db().query(`DELETE FROM live_transcript t WHERE t.created_at < now() - make_interval(days => $1)
     AND NOT EXISTS (SELECT 1 FROM live_calls c WHERE c.entry_id = t.entry_id AND c.keep_until > now())`, [days]);
@@ -80,4 +88,10 @@ export async function videoStream(entryId: string) {
   if (!path || !blobReady()) return null;
   const result = await get(path, { access: "private" });
   return result?.statusCode === 200 ? result : null;
+}
+
+async function clearWrapup(entryId: string) {
+  await db().query(`UPDATE live_wrapups SET drafts=NULL, updated_at=now(),
+    approved = (SELECT COALESCE(jsonb_object_agg(k, jsonb_build_object('at', v->'at')), '{}'::jsonb) FROM jsonb_each(approved) AS a(k, v))
+    WHERE entry_id=$1`, [entryId]);
 }

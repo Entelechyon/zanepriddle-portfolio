@@ -10,7 +10,7 @@
     "db:migrate": "node scripts/migrate-pipeline.mjs",
     "test:pipeline": "node tests/pipeline.e2e.mjs",
     "test:kit": "node --test tests/kit-optin.test.mjs",
-    "test:live": "node --test tests/live-flow.test.mjs tests/live-workspace.test.mjs tests/live-call.test.mjs",
+    "test:live": "node --test tests/live-flow.test.mjs tests/live-workspace.test.mjs tests/live-call.test.mjs tests/live-wrapup.test.mjs",
     "test:live:e2e": "node tests/live-builds.e2e.mjs && node tests/live-workspace.e2e.mjs && node tests/live-call.e2e.mjs"
   },
   "dependencies": {
