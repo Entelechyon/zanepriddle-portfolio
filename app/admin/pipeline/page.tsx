@@ -10,7 +10,8 @@ import { listWorkspaces, type Workspace } from "@/lib/live/workspace";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Client pipeline | Built-In Growth", robots: { index: false, follow: false } };
-const button = "rounded border border-stone-500 px-3 py-2 hover:bg-stone-100";
+const button = "btn btn-ghost btn-sm";
+const slug = (status: string) => status.toLowerCase().replace(/\s+/g, "-");
 const results: Record<string, string> = {
   invalid: "This action or link is invalid.",
   "bad-link": "Paste a valid HTTPS video link.",
@@ -29,32 +30,70 @@ const results: Record<string, string> = {
   "mail-pending": "Email still pending. Check the delivery row before retrying.",
 };
 
+const sections = [
+  ["What I found: ", "What I found"],
+  ["Offer: ", "Their offer"],
+  ["Sales journey (inferred from outside): ", "Sales journey (inferred from outside)"],
+  ["Sources: ", "Sources"],
+] as const;
+
+/** The AI research note is saved as one text. Split it back into its parts so it can be scanned. */
+function readResearch(fit: string) {
+  const parts = fit.split("\n\n");
+  const found: { title: string; body: string }[] = [];
+  const verdict: string[] = [];
+  for (const part of parts) {
+    const hit = sections.find(([prefix]) => part.startsWith(prefix));
+    if (hit) found.push({ title: hit[1], body: part.slice(hit[0].length) });
+    else verdict.push(part);
+  }
+  return { verdict: verdict.join("\n\n"), found };
+}
+
+function Research({ entry }: { entry: Entry }) {
+  const { verdict, found } = readResearch(entry.triage_fit ?? "");
+  return <section className="space-y-3 rounded-[3px] border-[1.5px] border-rule bg-paper p-4">
+    <p className="label font-bold text-ink-mute">AI draft · you decide</p>
+    <div className="grid gap-4 md:grid-cols-2">
+      <div><p className="label font-bold">Fit</p><p className="mt-1 whitespace-pre-line">{verdict}</p></div>
+      <div className="border-l-[6px] border-orange pl-3"><p className="label font-bold">First fix</p><p className="mt-1 font-semibold">{entry.triage_first_fix}</p></div>
+    </div>
+    {entry.triage_suggested_week && <p className="text-sm text-ink-mute"><strong>AI suggested week (not reserved):</strong> {dateLabel(entry.triage_suggested_week)}</p>}
+    {found.length > 0 && <div className="divide-y divide-rule border-y border-rule">
+      {found.map(({ title, body }) => <details key={title}>
+        <summary className="cursor-pointer py-2 font-semibold">{title}</summary>
+        {title === "Sources"
+          ? <ul className="space-y-1 pb-3 text-sm">{body.split(" ").filter((u) => u.startsWith("https://")).map((u) =>
+            <li key={u}><a className="underline underline-offset-4 hover:text-orange-text" href={u} target="_blank" rel="noreferrer">{u}</a></li>)}</ul>
+          : <ul className="space-y-2 pb-3 text-sm">{body.split(/\s+(?=\d\)\s)/).map((line) => <li key={line}>{line}</li>)}</ul>}
+      </details>)}
+    </div>}
+  </section>;
+}
+
 function Card({ entry, mail, overdue, workspace }: { entry: Entry; mail: MailRow[]; overdue: boolean; workspace?: Workspace }) {
   const req = entry.request;
   const acceptedMail = mail.some((m) => m.kind === "accepted" && m.sent_at);
-  return <article id={entry.id} className="space-y-3 rounded-xl border border-stone-300 bg-white p-5 [overflow-wrap:anywhere]">
+  return <article id={entry.id} className="sheet space-y-3 p-5 [overflow-wrap:anywhere]">
     <div>
-      <h3 className="text-xl font-semibold">{req.name}{req.website ? ` · ${req.website}` : ""}</h3>
-      <p className="text-sm">{req.email} · {entry.status} · Received {dateLabel(today(entry.created_at))}</p>
+      <h3 className="display text-2xl">{req.name}{req.website ? ` · ${req.website}` : ""}</h3>
+      <p className="mt-1 text-sm text-ink-mute">{req.email} · {entry.status} · Received {dateLabel(today(entry.created_at))}</p>
     </div>
-    <p><strong>Next:</strong> {entry.next_action}{entry.due_date && <> · <span className={overdue ? "font-semibold text-red-800" : ""}>
+    <p><strong>Next:</strong> {entry.next_action}{entry.due_date && <> · <span className={overdue ? "font-bold text-orange-text" : ""}>
       {overdue ? "Overdue: " : "Due: "}{dateLabel(entry.due_date)}</span></>}</p>
     {entry.teardown_week && <p><strong>Teardown week:</strong> {dateLabel(entry.teardown_week)}</p>}
-    {entry.contact_stopped_at && <p className="font-semibold text-red-800">No further contact on this request</p>}
-    <details open={entry.status === "New"} className="space-y-2">
-      <summary className="cursor-pointer font-semibold">Intake and draft triage</summary>
+    {entry.contact_stopped_at && <p className="font-semibold text-orange-text">No further contact on this request</p>}
+    {entry.triage_state === "ready" && <Research entry={entry} />}
+    <details open={entry.status === "New" && entry.triage_state !== "ready"} className="space-y-2">
+      <summary className="cursor-pointer py-1 font-semibold">What they sent</summary>
       <p><strong>Offer and customer:</strong> {req.sell}</p>
       <p><strong>Time drain:</strong> {req.task}</p>
       <p><strong>Customer source:</strong> {req.source}</p>
       <p><strong>Kit opt-in:</strong> {req.updates ? "Yes" : "No"}</p>
-      {entry.triage_state === "ready" ? <>
-        <p className="whitespace-pre-line"><strong>AI fit note:</strong> {entry.triage_fit}</p>
-        <p><strong>First fix:</strong> {entry.triage_first_fix}</p>
-        {entry.triage_suggested_week && <p><strong>AI suggested week (not reserved):</strong> {dateLabel(entry.triage_suggested_week)}</p>}
-      </> : <p><strong>AI triage:</strong> {entry.triage_state}</p>}
+      {entry.triage_state !== "ready" && <p><strong>AI triage:</strong> {entry.triage_state}</p>}
     </details>
     {entry.questionnaire && <details className="space-y-2">
-      <summary className="cursor-pointer font-semibold">Questionnaire responses</summary>
+      <summary className="cursor-pointer py-1 font-semibold">Questionnaire responses</summary>
       <p><strong>Why now:</strong> {entry.questionnaire.whyNow || "Not supplied"}</p>
       <p><strong>Already tried:</strong> {entry.questionnaire.tried || "Not supplied"}</p>
       <p><strong>What they’d do with the time:</strong> {entry.questionnaire.freedTime || "Not supplied"}</p>
@@ -64,7 +103,7 @@ function Card({ entry, mail, overdue, workspace }: { entry: Entry; mail: MailRow
       {(["accept", "decline"] as const).map((decision) => <form key={decision} action={recordDecision}>
         <input type="hidden" name="id" value={entry.id} />
         <input type="hidden" name="decision" value={decision} />
-        <button className={button}>{decision === "accept" ? "Accept and reserve week" : "Not a fit"}</button>
+        <button className={decision === "accept" ? "btn btn-sm" : button}>{decision === "accept" ? "Accept and reserve week" : "Not a fit"}</button>
       </form>)}
     </div>}
     {!entry.contact_stopped_at && entry.status === "Accepted" && acceptedMail && <form action={manageEntry}>
@@ -76,14 +115,14 @@ function Card({ entry, mail, overdue, workspace }: { entry: Entry; mail: MailRow
       <form action={manageEntry} className="space-y-2">
         <input type="hidden" name="id" value={entry.id} />
         <label className="block">Video URL <input type="url" required maxLength={2000} name="video"
-          placeholder="https://…" className="w-full rounded border p-2" /></label>
-        <fieldset className="space-y-2 rounded border border-stone-300 p-3">
+          placeholder="https://…" className="field !mt-1" /></label>
+        <fieldset className="space-y-2 rounded border-[1.5px] border-rule p-3">
           <legend className="px-1 text-sm font-semibold">The first week you&apos;d sell them (leave all three empty if it doesn&apos;t need a build)</legend>
-          <label className="block">What I noticed <textarea name="finding" maxLength={600} rows={2} className="w-full rounded border p-2"
+          <label className="block">What I noticed <textarea name="finding" maxLength={600} rows={2} className="field !mt-1"
             placeholder="You've got enquiries coming in from three places, and no reliable way to see which ones haven't been followed up." /></label>
-          <label className="block">By Friday, you&apos;d have… <textarea name="friday" maxLength={600} rows={2} className="w-full rounded border p-2"
+          <label className="block">By Friday, you&apos;d have… <textarea name="friday" maxLength={600} rows={2} className="field !mt-1"
             placeholder="one place to see every enquiry, who owns it and what needs following up" /></label>
-          <label className="block">On our first call, we&apos;ll… <textarea name="proof" maxLength={600} rows={2} className="w-full rounded border p-2"
+          <label className="block">On our first call, we&apos;ll… <textarea name="proof" maxLength={600} rows={2} className="field !mt-1"
             placeholder="put three of your previous enquiries through a working version together" /></label>
         </fieldset>
         <input type="hidden" name="op" value="send" />
@@ -99,7 +138,7 @@ function Card({ entry, mail, overdue, workspace }: { entry: Entry; mail: MailRow
     <WorkspacePanel entry={entry} workspace={workspace} />
     <DeliveryControls entry={entry} />
     <details open={mail.some((m) => !m.sent_at)} className="space-y-2">
-      <summary className="cursor-pointer font-semibold">Email delivery</summary>
+      <summary className="cursor-pointer py-1 font-semibold">Email delivery</summary>
       {mail.map((m) => <div key={m.kind} className="flex flex-wrap items-center gap-2 text-sm">
         <span>{m.kind}: {m.sent_at ? "Accepted by Resend" : m.last_error || "Pending"}</span>
         {!m.sent_at && !m.last_error?.startsWith("Retry window closed") && (!entry.contact_stopped_at || m.kind === "alert") &&
@@ -112,7 +151,7 @@ function Card({ entry, mail, overdue, workspace }: { entry: Entry; mail: MailRow
       </div>)}
     </details>
     {!entry.contact_stopped_at && <details>
-      <summary className="cursor-pointer text-sm">Contact controls</summary>
+      <summary className="cursor-pointer py-1 text-sm text-ink-mute">Contact controls</summary>
       <form action={manageEntry} className="mt-2">
         <input type="hidden" name="id" value={entry.id} />
         <input type="hidden" name="op" value="stop" />
@@ -124,15 +163,16 @@ function Card({ entry, mail, overdue, workspace }: { entry: Entry; mail: MailRow
 
 export default async function PipelinePage({ searchParams }: { searchParams: Promise<{ login?: string; result?: string }> }) {
   const search = await searchParams;
-  if (!await isAdmin()) return <main className="mx-auto max-w-3xl p-6">
-    <h1 className="text-3xl font-bold">Built-In Growth pipeline</h1>
+  if (!await isAdmin()) return <main className="mx-auto min-h-screen max-w-3xl p-6 pt-16">
+    <p className="label text-orange-text">Admin</p>
+    <h1 className="display mt-3 text-4xl">Built-In Growth pipeline</h1>
     <Login failed={search.login === "failed"} />
   </main>;
   let entries: Entry[], mail: Awaited<ReturnType<typeof listMail>>, workspaces: Workspace[];
   try {
     [entries, mail, workspaces] = await Promise.all([listEntries(), listMail(), listWorkspaces()]);
   } catch {
-    return <main className="p-6"><h1>Built-In Growth pipeline</h1><p>Database unavailable. Check configuration and migration.</p></main>;
+    return <main className="mx-auto max-w-3xl p-6 pt-16"><h1 className="display text-4xl">Built-In Growth pipeline</h1><p className="mt-4">Database unavailable. Check configuration and migration.</p></main>;
   }
   const date = today();
   const late = (e: Entry) => !!e.due_date && e.due_date < date;
@@ -140,23 +180,33 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
   for (const row of mail) delivery.set(row.entry_id, [...(delivery.get(row.entry_id) ?? []), row]);
   const spaces = new Map(workspaces.map((w) => [w.entry_id, w]));
   const card = (entry: Entry) => <Card key={entry.id} entry={entry} overdue={late(entry)} mail={delivery.get(entry.id) ?? []} workspace={spaces.get(entry.id)} />;
+  const overdueCount = entries.filter(late).length;
   const messages = { ...results, ...deliveryResults, ...workspaceResults };
   const result = typeof search.result === "string" && Object.hasOwn(messages, search.result) ? messages[search.result] : null;
-  return <main className="mx-auto max-w-5xl space-y-8 bg-stone-50 p-6">
-    <header className="flex flex-wrap items-start justify-between gap-3">
-      <div><h1 className="text-3xl font-bold">Built-In Growth pipeline</h1><p>Teardown requests · Melbourne time</p></div>
+  return <main className="mx-auto max-w-5xl space-y-10 p-4 pb-24 sm:p-6">
+    <header className="flex flex-wrap items-end justify-between gap-3 border-b-[1.5px] border-ink pb-5">
+      <div><h1 className="display text-3xl sm:text-4xl">Built-In Growth pipeline</h1><p className="label mt-2 text-ink-mute">Teardown requests · Melbourne time</p></div>
       <form action={logout}><button className={button}>Sign out</button></form>
     </header>
-    {result && <p role="status" className="rounded border bg-white p-3">{result}</p>}
-    {entries.some(late) && <section className="grid gap-3">
-      <h2 className="text-2xl font-bold">Overdue</h2>{entries.filter(late).map(card)}
+    <nav aria-label="Stages" className="flex flex-wrap gap-2">
+      {overdueCount > 0 && <a href="#overdue" className="label rounded-[3px] border-[1.5px] border-orange-text px-3 py-2 font-bold text-orange-text">Overdue {overdueCount}</a>}
+      {statuses.map((status) => {
+        const count = entries.filter((e) => e.status === status).length;
+        return count
+          ? <a key={status} href={`#${slug(status)}`} className="label rounded-[3px] border-[1.5px] border-ink bg-sheet px-3 py-2 font-bold hover:bg-ink hover:text-paper">{status} {count}</a>
+          : <span key={status} className="label rounded-[3px] border-[1.5px] border-rule px-3 py-2 text-ink-mute">{status} 0</span>;
+      })}
+    </nav>
+    {result && <p role="status" className="sheet border-l-[6px] !border-l-orange p-3 font-semibold">{result}</p>}
+    {overdueCount > 0 && <section id="overdue" className="grid scroll-mt-6 gap-3">
+      <h2 className="label font-bold text-orange-text">Overdue · {overdueCount}</h2>{entries.filter(late).map(card)}
     </section>}
-    {statuses.map((status) => {
+    {statuses.filter((status) => entries.some((e) => e.status === status)).map((status) => {
       const group = entries.filter((e) => e.status === status && !late(e));
       const count = entries.filter((e) => e.status === status).length;
-      return <section key={status} className="grid gap-3">
-        <h2 className="text-xl font-bold">{status} ({count})</h2>
-        {group.length ? group.map(card) : <p>{count ? "All shown under Overdue." : "None."}</p>}
+      return <section key={status} id={slug(status)} className="grid scroll-mt-6 gap-3">
+        <h2 className="label flex items-baseline gap-2 border-b border-rule pb-2 font-bold">{status} <span className="text-ink-mute">({count})</span></h2>
+        {group.length ? group.map(card) : <p className="text-sm text-ink-mute">All shown under Overdue.</p>}
       </section>;
     })}
   </main>;

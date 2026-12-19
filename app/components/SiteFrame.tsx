@@ -1,35 +1,64 @@
 import Link from "next/link";
+import StickyCta from "./StickyCta";
 
-export default function SiteFrame({ children }: { children: React.ReactNode }) {
+export function Arrow({ className = "" }: { className?: string }) {
   return (
-    <div className="flex min-h-screen flex-col bg-[#f2eee5] text-[#25231f]">
-      <header className="border-b border-[#25231f]/15">
-        <div className="mx-auto flex h-16 max-w-[56rem] items-center px-5 sm:px-8 lg:px-0">
-          <Link
-            href="/"
-            className="text-[0.95rem] font-semibold tracking-[-0.02em] transition-colors hover:text-[#a7482f]"
-          >
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" className={className}>
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
+  );
+}
+
+const navLink = "label py-3 text-ink no-underline transition-colors hover:text-orange-text";
+
+export default function SiteFrame({
+  children,
+  nav = false,
+  stickyCta = false,
+}: {
+  children: React.ReactNode;
+  /** Section links and the review button, for the home page. */
+  nav?: boolean;
+  /** Keeps the one primary action in reach on phones. */
+  stickyCta?: boolean;
+}) {
+  return (
+    <div className="flex min-h-screen flex-col bg-paper text-ink">
+      <header className="sticky top-0 z-20 border-b-[1.5px] border-ink bg-paper/90 backdrop-blur">
+        <div className="mx-auto flex min-h-[4.25rem] max-w-[77.5rem] flex-wrap items-center justify-between gap-x-6 px-5 sm:px-8">
+          <Link href="/" className="display text-xl !tracking-[-0.02em] transition-colors hover:text-orange-text">
             Zane Priddle
           </Link>
+          {nav && (
+            <nav aria-label="Sections" className="flex items-center gap-7">
+              <a href="#build" className={`${navLink} hidden md:block`}>What I build</a>
+              <a href="#week" className={`${navLink} hidden md:block`}>The first week</a>
+              <a href="#faq" className={`${navLink} hidden md:block`}>Questions</a>
+              <Link href="/teardown" className="btn btn-sm hidden sm:inline-flex">
+                Get my free review
+              </Link>
+            </nav>
+          )}
         </div>
       </header>
       <main className="flex-1">{children}</main>
-      <footer className="bg-[#1f1d19] px-5 py-8 text-[#aaa59a] sm:px-8 lg:px-10">
-        <div className="mx-auto flex max-w-[56rem] flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between">
+      <footer className={`border-t-[1.5px] border-ink ${stickyCta ? "pb-[4.5rem] sm:pb-0" : ""}`}>
+        <div className="mx-auto flex max-w-[77.5rem] flex-col gap-2 px-5 py-7 text-sm text-ink-soft sm:flex-row sm:items-center sm:justify-between sm:px-8">
           <p>
             Zane Priddle, Melbourne ·{" "}
-            <a href="mailto:zane@zanepriddle.com" className="underline hover:text-[#f2eee5]">
+            <a href="mailto:zane@zanepriddle.com" className="text-orange-text underline underline-offset-2 hover:text-ink">
               zane@zanepriddle.com
             </a>
           </p>
           <p>
-            <Link href="/privacy" className="underline hover:text-[#f2eee5]">
+            <Link href="/privacy" className="text-orange-text underline underline-offset-2 hover:text-ink">
               Privacy
             </Link>{" "}
             · © {new Date().getFullYear()}
           </p>
         </div>
       </footer>
+      {stickyCta && <StickyCta />}
     </div>
   );
 }
