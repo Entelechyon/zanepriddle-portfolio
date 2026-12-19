@@ -16,7 +16,7 @@ export default function TeardownPage() {
             Request your free teardown
           </h1>
           <p className="mt-4 text-lg text-[#3d3932]">
-            A few quick questions, about two minutes. I read every request and do 3 teardowns a week.
+            A few quick questions, about two minutes. I read every request and do 5 teardowns a week.
           </p>
           <TeardownForm />
         </div>

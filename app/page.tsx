@@ -206,7 +206,7 @@ export default function Home() {
             <li>One question that tells us both whether the first week is worth it for you</li>
           </ul>
           <p className="mt-6 text-base text-[#625e55]">
-            I read every request and do 3 teardowns a week. If yours isn’t something I can help
+            I read every request and do 5 teardowns a week. If yours isn’t something I can help
             with, I’ll tell you so rather than send a video.
           </p>
           <div className="mt-10">
