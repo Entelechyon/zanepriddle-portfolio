@@ -229,7 +229,7 @@ export default function Home() {
       <Section number="02" label="Who I am">
         <h2 className="sr-only">Who I am</h2>
         <p className="display reveal text-[clamp(1.75rem,3.2vw,2.75rem)] !font-bold !leading-[1.12] !tracking-[-0.03em]">
-          I’m Zane, based in Melbourne. I’ve built over 50 websites, along with membership sites and
+          I’m Zane, based in Melbourne. I’ve built a lot of websites, along with membership sites and
           all sorts of systems behind them.
         </p>
         <div className={`mt-8 grid gap-x-12 gap-y-5 md:grid-cols-2 ${body}`}>
