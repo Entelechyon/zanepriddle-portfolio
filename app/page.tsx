@@ -137,7 +137,7 @@ export default function Home() {
     <SiteFrame nav stickyCta>
       <section className={`${wrap} grid items-center gap-14 pb-20 pt-14 sm:pt-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]`}>
         <div className="min-w-0">
-          <p className="label text-orange-text">Built-In Growth</p>
+          <p className="label text-orange-text">The Built-In Growth System</p>
           <h1 className="display mt-6 text-[clamp(2.75rem,6vw,5.5rem)] !leading-[0.98]">Show me the job that eats your week.</h1>
           <p className="display mt-5 text-[clamp(1.4rem,2.6vw,2.25rem)] !font-bold !leading-[1.25] !tracking-[-0.02em]">
             <span className="mark">I’ll build the system that does&nbsp;it.</span>
