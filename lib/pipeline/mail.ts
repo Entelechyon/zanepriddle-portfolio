@@ -58,13 +58,13 @@ function payload(entry: Entry, kind: MailKind) {
   } else if (kind === "accepted") {
     if (!base || !entry.decided_at || !entry.teardown_week) return null;
     const token = makeToken(entry.id, "questionnaire", tokenExpiry(entry.decided_at, pipeline.questionnaireDays));
-    copy = acceptedCopy(entry.teardown_week, `${base}/teardown/questionnaire?token=${token}`, contact());
+    copy = acceptedCopy(req.name, entry.teardown_week, `${base}/teardown/questionnaire?token=${token}`, contact());
   } else if (kind === "declined") {
-    copy = declinedCopy(contact());
+    copy = declinedCopy(req.name, contact());
   } else {
     const booking = httpsUrl(process.env.CALCOM_BOOKING_URL);
     if (!entry.video_url || !booking) return null;
-    copy = teardownCopy(entry.video_url, booking, contact());
+    copy = teardownCopy(req.name, entry.video_url, booking, contact());
   }
   return { from, to: [to], reply_to, ...copy };
 }

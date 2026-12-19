@@ -47,25 +47,49 @@ export function intakeConfirmation(req: TeardownRequest, created: Date): Copy {
   return { subject: "Got your teardown request", text: confirmationText(req, created) };
 }
 
-// TODO(Zane): approve these follow-up messages before setting PIPELINE_EMAIL_MODE=live.
-// No promises about results, unrelated promotions or implicit newsletter subscriptions.
+// Follow-up copy drafted from the onboarding doc for Zane's review. Stays off until
+// PIPELINE_EMAIL_MODE=live. No promises about results, no promotions, no list sign-up.
+const first = (name: string) => name.trim().split(/\s+/)[0] || "there";
 const signoff = (contact: string) => `\n\nZane Priddle\nBuilt-In Growth\n${contact}\n\nReply “stop” if you don’t want further emails about this request.`;
 
-export function acceptedCopy(week: string, questionnaire: string, contact: string): Copy {
+export function acceptedCopy(name: string, week: string, questionnaire: string, contact: string): Copy {
   return {
-    subject: "Your Built-In Growth teardown week",
-    text: `Thanks for requesting a teardown. I’ve reserved the week starting ${dateLabel(week)} for yours.\n\nIf you can, fill in this short questionnaire so I can focus on the right problem:\n${questionnaire}\n\nPlease don’t include passwords or customer details.` + signoff(contact),
+    subject: `Your teardown is booked for the week starting ${dateLabel(week)}`,
+    text: `Hi ${first(name)},
+
+Good news: I can help, and your teardown is booked for the week starting ${dateLabel(week)}.
+
+To make it worth your time, answer a few quick questions before then:
+${questionnaire}
+
+You can also just reply to this email with your answers. The more specific you are, the more specific the fix. Rough numbers are fine. Please don’t include passwords or customer details.` + signoff(contact),
   };
 }
-export function declinedCopy(contact: string): Copy {
+export function declinedCopy(name: string, contact: string): Copy {
   return {
-    subject: "About your Built-In Growth teardown request",
-    text: "Thanks for taking the time to send in your request. I don’t think I’m the right person to help with this one, so I won’t put it in the teardown queue. I appreciate you getting in touch." + signoff(contact),
+    subject: "About your teardown request",
+    text: `Hi ${first(name)},
+
+Thanks for sending this through. I’ve read it, and I don’t think I’m the right person for this one, so I won’t put it in the teardown queue.
+
+I’m glad you asked, and I hope the business has a good year.` + signoff(contact),
   };
 }
-export function teardownCopy(video: string, booking: string, contact: string): Copy {
+export function teardownCopy(name: string, video: string, booking: string, contact: string): Copy {
   return {
-    subject: "Your Built-In Growth teardown",
-    text: `Here’s the teardown you requested:\n${video}\n\nIf you’d like to talk through the next step, you can book a call here:\n${booking}\n\nThere’s no obligation to book.` + signoff(contact),
+    subject: "Your teardown is ready",
+    text: `Hi ${first(name)},
+
+Here’s your teardown, about five minutes: the one fix I’d make first, and one question for you.
+${video}
+
+The fix is yours to use, whatever you decide.
+
+If you’d like me to build it, book your first session here:
+${booking}
+
+Before that session we agree in writing which job we’re tackling and what the first version needs to do. If I can’t show you that working on the call, you don’t pay.
+
+No pressure either way.` + signoff(contact),
   };
 }
