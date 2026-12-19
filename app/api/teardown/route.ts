@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   // Keep the existing honeypot.
   if (body && typeof body === "object" && body.company) return NextResponse.json({ ok: true });
   const req = parseRequest(body);
-  if (!req) return NextResponse.json({ error: "Please fill in every field with a valid email." }, { status: 400 });
+  if (!req) return NextResponse.json({ error: "Please fill in every required field with a valid email." }, { status: 400 });
   if (testMail() && !req.email.toLowerCase().endsWith(".test"))
     return NextResponse.json({ error: "Use a fictional .test email address in this test environment." }, { status: 400 });
   if (!testMail() && !productionMail())

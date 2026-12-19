@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
@@ -54,15 +55,19 @@ export default function TeardownForm() {
         </label>
       </div>
       <label className={labelClass}>
-        Your website
-        <input name="website" required placeholder="example.com" autoComplete="url" className={inputClass} />
+        Your website <span className="font-normal text-[#625e55]">(optional)</span>
+        <input name="website" placeholder="example.com" autoComplete="url" className={inputClass} />
       </label>
       <label className={labelClass}>
         What you sell, and roughly to whom
         <textarea name="sell" required rows={2} className={inputClass} />
       </label>
       <label className={labelClass}>
-        The one task that eats the most hours each week
+        The one job that costs you the most time or money
+        <span className="mt-1 block text-sm font-normal text-[#625e55]">
+          For example: quotes that take forever, enquiries that go cold, or the same details typed
+          into three places.
+        </span>
         <textarea name="task" required rows={2} className={inputClass} />
       </label>
       <label className={labelClass}>
@@ -82,6 +87,12 @@ export default function TeardownForm() {
       </label>
       {/* Spam trap: hidden from people, filled in by bots. */}
       <input type="text" name="company" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
+      <p className="text-sm text-[#625e55]">
+        I use your answers only to prepare your review.{" "}
+        <Link href="/privacy" className="underline underline-offset-2 hover:text-[#a7482f]">
+          Privacy notice
+        </Link>
+      </p>
       {error && (
         <p role="alert" className="text-base text-[#a7482f]">
           {error}
