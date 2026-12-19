@@ -67,7 +67,7 @@ export async function proposal(id: string, op: "add" | "build-now" | "later" | "
   }
   if (!["build-now", "later", "not-doing", "proposed"].includes(op) || !uuid.test(value)) return { ok: false, message: "Invalid." };
   await decideProposal(entry, value, op);
-  return { ok: true, message: op === "build-now" ? "Marked Build now. Confirm the next scope version to build it." : "Saved." };
+  return { ok: true, message: op === "build-now" ? "Added to the next build. Confirm the next scope version to build it." : "Saved." };
 }
 
 export async function retention(id: string, op: "keep-12-months" | "default" | "marketing-ok" | "marketing-no", note: string): Promise<Result> {
