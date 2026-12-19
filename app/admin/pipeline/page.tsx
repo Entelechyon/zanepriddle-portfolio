@@ -14,6 +14,7 @@ const button = "rounded border border-stone-500 px-3 py-2 hover:bg-stone-100";
 const results: Record<string, string> = {
   invalid: "This action or link is invalid.",
   "bad-link": "Paste a valid HTTPS video link.",
+  "bad-offer": "Fill in all three first-week lines, or leave all three empty if you're not offering a build.",
   setup: "Sending is not configured or the follow-up copy has not been enabled.",
   unchanged: "Nothing changed. This entry may have moved already or still need its acceptance email.",
   error: "The action could not be saved. Check the pipeline before trying again.",
@@ -33,7 +34,7 @@ function Card({ entry, mail, overdue, workspace }: { entry: Entry; mail: MailRow
   const acceptedMail = mail.some((m) => m.kind === "accepted" && m.sent_at);
   return <article id={entry.id} className="space-y-3 rounded-xl border border-stone-300 bg-white p-5 [overflow-wrap:anywhere]">
     <div>
-      <h3 className="text-xl font-semibold">{req.name} · {req.website}</h3>
+      <h3 className="text-xl font-semibold">{req.name}{req.website ? ` · ${req.website}` : ""}</h3>
       <p className="text-sm">{req.email} · {entry.status} · Received {dateLabel(today(entry.created_at))}</p>
     </div>
     <p><strong>Next:</strong> {entry.next_action}{entry.due_date && <> · <span className={overdue ? "font-semibold text-red-800" : ""}>
@@ -76,10 +77,20 @@ function Card({ entry, mail, overdue, workspace }: { entry: Entry; mail: MailRow
         <input type="hidden" name="id" value={entry.id} />
         <label className="block">Video URL <input type="url" required maxLength={2000} name="video"
           placeholder="https://…" className="w-full rounded border p-2" /></label>
+        <fieldset className="space-y-2 rounded border border-stone-300 p-3">
+          <legend className="px-1 text-sm font-semibold">The first week you&apos;d sell them (leave all three empty if it doesn&apos;t need a build)</legend>
+          <label className="block">What I noticed <textarea name="finding" maxLength={600} rows={2} className="w-full rounded border p-2"
+            placeholder="You've got enquiries coming in from three places, and no reliable way to see which ones haven't been followed up." /></label>
+          <label className="block">By Friday, you&apos;d have… <textarea name="friday" maxLength={600} rows={2} className="w-full rounded border p-2"
+            placeholder="one place to see every enquiry, who owns it and what needs following up" /></label>
+          <label className="block">On our first call, we&apos;ll… <textarea name="proof" maxLength={600} rows={2} className="w-full rounded border p-2"
+            placeholder="put three of your previous enquiries through a working version together" /></label>
+        </fieldset>
         <input type="hidden" name="op" value="send" />
-        <button className={button}>Email teardown and booking link</button>
+        <button className={button}>Email the review</button>
       </form>}
     {entry.video_url && <p><strong>Saved video:</strong> {entry.video_url}</p>}
+    {entry.review_friday && <p><strong>First week offered:</strong> by Friday, {entry.review_friday}</p>}
     {entry.status === "Teardown sent" && <form action={manageEntry}>
       <input type="hidden" name="id" value={entry.id} />
       <input type="hidden" name="op" value="booked" />

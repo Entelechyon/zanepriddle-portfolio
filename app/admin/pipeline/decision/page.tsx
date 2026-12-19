@@ -21,7 +21,7 @@ export default async function DecisionPage({ searchParams }: { searchParams: Pro
   return <main className="mx-auto max-w-2xl space-y-4 p-6">
     <h1 className="text-2xl font-bold">Confirm teardown decision</h1>
     {entry?.status === "New" && !entry.contact_stopped_at ? <>
-      <p>{entry.request.name} · {entry.request.website}</p>
+      <p>{entry.request.name}{entry.request.website ? ` · ${entry.request.website}` : ""}</p>
       <p>{decision.decision === "accept" ? "Reserve the first available week and email the questionnaire." :
         "Send a decline email and close this request."}</p>
       <form action={recordDecision}>

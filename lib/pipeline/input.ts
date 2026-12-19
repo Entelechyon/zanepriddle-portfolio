@@ -3,10 +3,12 @@ export const FIELDS = {
   email: "Email",
   website: "Website",
   sell: "What they sell, and to whom",
-  task: "Task that eats the most hours",
+  task: "Job costing them the most time or money",
   source: "Where new customers come from",
 } as const;
 type Field = keyof typeof FIELDS;
+// Website is optional: plenty of good businesses have a poor site or none.
+const OPTIONAL = new Set<Field>(["website"]);
 export type TeardownRequest = Record<Field, string> & { updates: boolean };
 export type Questionnaire = { whyNow: string; tried: string; freedTime: string; recording: string };
 export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -16,8 +18,9 @@ export function parseRequest(body: unknown): TeardownRequest | null {
   const input = body as Record<string, unknown>;
   const out = {} as TeardownRequest;
   for (const key of Object.keys(FIELDS) as Field[]) {
-    const value = input[key];
-    if (typeof value !== "string" || !value.trim() || value.length > 2000 || value.includes("\0")) return null;
+    const value = input[key] ?? "";
+    if (typeof value !== "string" || value.length > 2000 || value.includes("\0")) return null;
+    if (!value.trim() && !OPTIONAL.has(key)) return null;
     out[key] = value.trim();
   }
   // Do not let a caller supply multiple SMTP recipients or display-name syntax.

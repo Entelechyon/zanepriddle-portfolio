@@ -22,7 +22,12 @@ export default function SiteFrame({ children }: { children: React.ReactNode }) {
               zane@zanepriddle.com
             </a>
           </p>
-          <p>© {new Date().getFullYear()}</p>
+          <p>
+            <Link href="/privacy" className="underline hover:text-[#f2eee5]">
+              Privacy
+            </Link>{" "}
+            · © {new Date().getFullYear()}
+          </p>
         </div>
       </footer>
     </div>
