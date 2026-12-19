@@ -1,16 +1,18 @@
 import { db } from "./db";
 import { addBusinessDays, plusDays, today } from "./dates";
+import { defectDays } from "./offer";
 
 // Delivery stages after "Call booked". Each step is one guarded UPDATE, so a
 // stale tab or a double click can't move an entry twice or skip a stage.
 // Payment is checked by hand in Stripe: there is no webhook.
 
 export const paymentDays = 7; // terms sheet: payment due within 7 days
-export const weekBusinessDays = 5; // terms sheet: the week ends five business days after the first session
+// The first session is day 1 of 5, so a Monday kickoff ends on Friday.
+export const weekBusinessDays = 5;
 export const scopeBusinessDays = 2; // page promise: agreed scope done within two business days
 
 export const closeReasons = [
-  "Done-test not met on the first call (no charge)",
+  "First-call test not met (no charge)",
   "Didn't book a call",
   "Didn't go ahead after the call",
   "Didn't pay",
@@ -25,13 +27,13 @@ async function update(sql: string, params: unknown[]) {
   return (await db().query(sql, params)).rowCount === 1;
 }
 
-/** The done-test passed on the first call: the fee is now payable. */
+/** The first-call test passed: the fee is now payable. */
 export function showPrototype(id: string) {
   const day = today();
   return update(`UPDATE teardown_entries SET status='Prototype shown', prototype_at=now(), week_ends=$2,
     next_action='Paste the Stripe payment link, then send the payment email', due_date=$3, updated_at=now()
     WHERE id=$1 AND status='Call booked' AND contact_stopped_at IS NULL`,
-  [id, addBusinessDays(day, weekBusinessDays), day]);
+  [id, addBusinessDays(day, weekBusinessDays - 1), day]);
 }
 
 export function savePaymentLink(id: string, url: string) {
@@ -61,12 +63,34 @@ export function markPaid(id: string) {
       AND status IN ('Prototype shown','Week done','Retainer')`, [id]);
 }
 
-/** Go/no-go passed, runbook handed over. */
-export function weekDone(id: string) {
-  return update(`UPDATE teardown_entries SET status='Week done', week_done_at=now(), updated_at=now(),
-    next_action='Send the runbook, then run the 2-week usage check', due_date=$2
+export const fridayOutcomes = ["Live", "Assisted", "Held"] as const;
+export type FridayOutcome = typeof fridayOutcomes[number];
+const afterFriday: Record<FridayOutcome, string> = {
+  Live: "Send the runbook, then run the 2-week usage check",
+  Assisted: "Watch the approved outputs; move to live when the Friday checks pass",
+  Held: "Fix the failures in safe mode, then rerun the Friday acceptance test",
+};
+
+/**
+ * Friday: Live (all agreed checks pass), Assisted (usable, a person approves
+ * uncertain outputs) or Held (a material failure; stays in safe mode). Every
+ * outcome starts the 14-day defect-fix window.
+ */
+export function weekDone(id: string, outcome: FridayOutcome) {
+  const day = today();
+  return update(`UPDATE teardown_entries SET status='Week done', week_done_at=now(), friday_outcome=$2,
+    defects_until=$3, next_action=$4, due_date=$5, updated_at=now()
     WHERE id=$1 AND status IN ('Prototype shown','Paid') AND payment_link_sent_at IS NOT NULL`,
-  [id, plusDays(today(), 14)]);
+  [id, outcome, plusDays(day, defectDays), afterFriday[outcome],
+    outcome === "Live" ? plusDays(day, 14) : addBusinessDays(day, 2)]);
+}
+
+/** An Assisted or Held system has passed the Friday checks since. */
+export function goLive(id: string) {
+  return update(`UPDATE teardown_entries SET friday_outcome='Live', updated_at=now(),
+    next_action=$2, due_date=$3
+    WHERE id=$1 AND status='Week done' AND friday_outcome IN ('Assisted','Held')`,
+  [id, afterFriday.Live, plusDays(today(), 14)]);
 }
 
 export function usageCheck(id: string, weeks: 2 | 4) {

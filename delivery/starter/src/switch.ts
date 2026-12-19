@@ -1,20 +1,22 @@
 import { act, decide, type Decision, type JobInput } from "./job.ts";
 
-// The switch in the runbook. The client can turn the system off without
-// calling anyone by setting JOB_MODE=off in their Vercel project.
-//   off     do nothing; the person does the job by hand
-//   shadow  work out the answer and log it, but don't act (the Thursday shadow run)
-//   live    work out the answer and act on it
-export type Mode = "off" | "shadow" | "live";
+// The switch in the runbook. The client can change it without calling anyone
+// by setting JOB_MODE in their Vercel project and redeploying.
+//   off       do nothing; the person does the job by hand
+//   shadow    work out the answer and log it, but don't act (the day-4 shadow run)
+//   assisted  act on confident answers; log the rest for a person to approve
+//   live      work out the answer and act on it
+export const modes = ["off", "shadow", "assisted", "live"] as const;
+export type Mode = typeof modes[number];
 
 export function mode(value = process.env.JOB_MODE): Mode {
   // Anything unexpected falls back to shadow: never act by accident.
-  return value === "off" || value === "live" ? value : "shadow";
+  return (modes as readonly string[]).includes(value ?? "") ? value as Mode : "shadow";
 }
 
 export type Outcome =
   | { mode: "off" }
-  | { mode: "shadow" | "live"; decision: Decision; acted: boolean };
+  | { mode: Exclude<Mode, "off">; decision: Decision; acted: boolean; needsPerson: boolean };
 
 export async function handle(
   input: JobInput,
@@ -23,8 +25,9 @@ export async function handle(
 ): Promise<Outcome> {
   if (current === "off") return { mode: "off" };
   const decision = decide(input);
-  console.log(JSON.stringify({ at: new Date().toISOString(), mode: current, id: input.id, decision }));
-  if (current === "shadow") return { mode: current, decision, acted: false };
-  await doIt(input, decision);
-  return { mode: current, decision, acted: true };
+  const willAct = current === "live" || (current === "assisted" && decision.confident);
+  const needsPerson = !willAct && current !== "shadow";
+  console.log(JSON.stringify({ at: new Date().toISOString(), mode: current, id: input.id, decision, needsPerson }));
+  if (willAct) await doIt(input, decision);
+  return { mode: current, decision, acted: willAct, needsPerson };
 }

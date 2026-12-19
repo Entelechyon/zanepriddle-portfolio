@@ -27,8 +27,10 @@ Send the same day as each check-in. Keep it under a screen. Copy this block once
 
 | Day | What happens |
 | --- | --- |
-| 1 | First session: rough version on real cases, done-test agreed, payment link sent. Build that night. |
-| 2 | Run the full set of past cases; fix the most common failure first; rerun. |
+| 1 | First session (90 minutes): Test 1 on the agreed examples, payment link sent. Build that night. |
+| 2 | Run the full test set; fix the most common failure first; rerun. |
 | 3 | Reverse demo: the client clicks through it themselves. |
-| 4 | Shadow run: `JOB_MODE=shadow` on live work, nothing acted on. Add any new mistake to the cases. |
-| 5 | Go/no-go against the done-test. Switch to `live`, hand over the runbook. |
+| 4 | Shadow run: `JOB_MODE=shadow` on live work, nothing acted on. If no live work turns up, run held-back past cases instead and say so. Add each new mistake to the cases. |
+| 5 | Test 2. Record the outcome: **Live**, **Assisted** (`JOB_MODE=assisted`, a person approves the uncertain ones) or **Held** (stays in `shadow` or `off` while I fix it). Hand over the runbook either way. |
+
+Keep an eye on hours: the first week is meant to fit in about 12 of mine, preparation and handover included. Log them at the bottom of each note.

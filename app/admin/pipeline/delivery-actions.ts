@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/pipeline/security";
 import { httpsUrl, uuid } from "@/lib/pipeline/input";
 import {
-  closeEntry, closeReasons, markPaid, paymentSent, retainerCheckIn, savePaymentLink, showPrototype,
+  closeEntry, closeReasons, fridayOutcomes, goLive, markPaid, type FridayOutcome, paymentSent, retainerCheckIn, savePaymentLink, showPrototype,
   startRetainer, usageCheck, weekDone, type CloseReason,
 } from "@/lib/pipeline/delivery";
 
@@ -37,7 +37,12 @@ export async function manageDelivery(form: FormData) {
     }
     case "payment-sent": return run(paymentSent, "payment-sent");
     case "paid": return run(markPaid, "paid");
-    case "week-done": return run(weekDone, "week-done");
+    case "week-done": {
+      const outcome = form.get("outcome");
+      if (!fridayOutcomes.includes(outcome as FridayOutcome)) done("invalid", id);
+      return run((id) => weekDone(id, outcome as FridayOutcome), "week-done");
+    }
+    case "go-live": return run(goLive, "go-live");
     case "check-2": return run((id) => usageCheck(id, 2), "check-done");
     case "check-4": return run((id) => usageCheck(id, 4), "check-done");
     case "retainer": return run(startRetainer, "retainer");

@@ -3,6 +3,7 @@ import { db, transaction } from "./db";
 import { pipeline } from "./config";
 import { nextMonday, plusDays, replyDue } from "./dates";
 import type { Questionnaire, TeardownRequest } from "./input";
+import type { ReviewOffer } from "./offer";
 
 export const statuses = ["New", "Accepted", "Declined", "Teardown queued", "Teardown sent", "Call booked",
   "Prototype shown", "Paid", "Week done", "Retainer", "Closed"] as const;
@@ -18,12 +19,15 @@ export type Delivery = {
   prototype_at: Date | null; week_ends: string | null; payment_link: string | null; payment_link_sent_at: Date | null;
   paid_at: Date | null; week_done_at: Date | null; usage_check_2w_at: Date | null; usage_check_4w_at: Date | null;
   retainer_at: Date | null; closed_at: Date | null; close_reason: string | null; close_note: string | null;
+  friday_outcome: "Live" | "Assisted" | "Held" | null; defects_until: string | null;
+  review_finding: string | null; review_friday: string | null; review_proof: string | null;
 };
 export type MailRow = { kind: MailKind; sent_at: Date | null; last_error: string | null };
 const columns = `id, request, status, next_action, due_date::text, teardown_week::text, created_at, decided_at,
   triage_state, triage_fit, triage_first_fix, triage_suggested_week::text, questionnaire, video_url, contact_stopped_at,
   prototype_at, week_ends::text, payment_link, payment_link_sent_at, paid_at, week_done_at,
-  usage_check_2w_at, usage_check_4w_at, retainer_at, closed_at, close_reason, close_note`;
+  usage_check_2w_at, usage_check_4w_at, retainer_at, closed_at, close_reason, close_note,
+  friday_outcome, defects_until::text, review_finding, review_friday, review_proof`;
 
 export async function getEntry(id: string) {
   return (await db().query<Entry>("SELECT " + columns + " FROM teardown_entries WHERE id = $1", [id])).rows[0];
@@ -106,12 +110,13 @@ export async function queue(id: string, answers?: Questionnaire) {
   return result.rowCount === 1;
 }
 
-export async function prepareTeardown(id: string, url: string) {
+export async function prepareTeardown(id: string, url: string, offer: ReviewOffer | null) {
   return transaction(async (c) => {
-    const r = await c.query(`UPDATE teardown_entries SET video_url=$2, next_action='Send saved teardown video', updated_at=now()
+    const r = await c.query(`UPDATE teardown_entries SET video_url=$2, review_finding=$3, review_friday=$4, review_proof=$5,
+      next_action='Send saved teardown video', updated_at=now()
       WHERE id=$1 AND status='Teardown queued' AND video_url IS NULL AND contact_stopped_at IS NULL
         AND EXISTS (SELECT 1 FROM teardown_mail WHERE entry_id=$1 AND kind='accepted' AND sent_at IS NOT NULL)
-      RETURNING id`, [id, url]);
+      RETURNING id`, [id, url, offer?.finding ?? null, offer?.friday ?? null, offer?.proof ?? null]);
     if (!r.rowCount) return false;
     await enqueue(c, id, ["teardown"]);
     return true;

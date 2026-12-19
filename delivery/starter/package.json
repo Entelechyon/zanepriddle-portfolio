@@ -3,12 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.18" },
+  "engines": { "node": "22.x" },
   "scripts": {
     "test": "node --test \"test/**/*.test.ts\"",
     "cases": "node scripts/run-cases.ts",
     "check": "tsc --noEmit",
-    "verify": "npm run check && npm test && npm run cases"
+    "verify": "npm run check && npm test && npm run cases",
+    "rehearse": "npx -y vercel@latest build --yes"
   },
   "devDependencies": {
     "@types/node": "^22",

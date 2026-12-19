@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { handle } from "../src/switch.ts";
+import { handle, mode } from "../src/switch.ts";
 import type { JobInput } from "../src/job.ts";
 
 // POST /api/run with JSON { id, from, message } and an x-job-secret header.
@@ -31,4 +31,9 @@ export async function POST(request: Request) {
     console.error(JSON.stringify({ at: new Date().toISOString(), id: input.id, error: String(error) }));
     return new Response("Failed; see logs", { status: 500 });
   }
+}
+
+/** Health check for the deploy rehearsal and the runbook's two-minute check. Says nothing secret. */
+export function GET() {
+  return Response.json({ ok: true, mode: mode() });
 }

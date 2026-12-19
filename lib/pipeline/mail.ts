@@ -3,7 +3,6 @@ import { db, transaction } from "./db";
 import { pipeline } from "./config";
 import { replyDue } from "./dates";
 import { getEntry, type Entry, type MailKind } from "./store";
-import { httpsUrl } from "./input";
 import { makeToken, signingReady, tokenExpiry } from "./security";
 import { acceptedCopy, declinedCopy, intakeAlert, intakeConfirmation, teardownCopy } from "./email-copy";
 
@@ -27,7 +26,6 @@ export function followupReady(kind: "accept" | "decline" | "teardown") {
   if (!process.env.RESEND_API_KEY ||
       (!testMail() && !(productionMail() && process.env.PIPELINE_EMAIL_MODE === "live"))) return false;
   if (kind === "accept") return Boolean(origin() && signingReady());
-  if (kind === "teardown") return Boolean(httpsUrl(process.env.CALCOM_BOOKING_URL));
   return true;
 }
 
@@ -62,9 +60,10 @@ function payload(entry: Entry, kind: MailKind) {
   } else if (kind === "declined") {
     copy = declinedCopy(req.name, contact());
   } else {
-    const booking = httpsUrl(process.env.CALCOM_BOOKING_URL);
-    if (!entry.video_url || !booking) return null;
-    copy = teardownCopy(req.name, entry.video_url, booking, contact());
+    if (!entry.video_url) return null;
+    const offer = entry.review_finding && entry.review_friday && entry.review_proof
+      ? { finding: entry.review_finding, friday: entry.review_friday, proof: entry.review_proof } : null;
+    copy = teardownCopy(req.name, entry.video_url, offer, contact());
   }
   return { from, to: [to], reply_to, ...copy };
 }
@@ -135,7 +134,7 @@ export async function deliver(entryId: string, kind: MailKind): Promise<boolean>
       WHERE entry_id=$1 AND kind=$2 AND sent_at IS NULL`, [entryId, kind, providerId]);
     if (kind === "teardown") await c.query(`
       UPDATE teardown_entries SET status='Teardown sent', teardown_sent_at=now(), updated_at=now(),
-        next_action='Check for a booking; do not chase by email', due_date=$2
+        next_action='Wait for a reply; if they want the week, send the job sheet and booking link', due_date=$2
       WHERE id=$1 AND status='Teardown queued'
     `, [entryId, replyDue()]);
   });

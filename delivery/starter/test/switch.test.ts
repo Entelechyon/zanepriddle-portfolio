@@ -9,6 +9,7 @@ test("unknown or missing JOB_MODE falls back to shadow", () => {
   assert.equal(mode("LIVE"), "shadow");
   assert.equal(mode("live"), "live");
   assert.equal(mode("off"), "off");
+  assert.equal(mode("assisted"), "assisted");
 });
 
 test("off does nothing", async () => {
@@ -22,6 +23,16 @@ test("shadow decides but never acts", async () => {
   const out = await handle(input, "shadow", async () => { calls++; });
   assert.equal(calls, 0);
   assert.equal(out.mode === "shadow" && out.acted, false);
+});
+
+test("assisted acts only on confident decisions", async () => {
+  let calls = 0;
+  const sure = await handle(input, "assisted", async () => { calls++; });
+  assert.equal(calls, 1);
+  assert.equal(sure.mode === "assisted" && sure.acted, true);
+  const unsure = await handle({ ...input, message: "Is there a lost property box?" }, "assisted", async () => { calls++; });
+  assert.equal(calls, 1);
+  assert.equal(unsure.mode === "assisted" && unsure.needsPerson, true);
 });
 
 test("live acts once", async () => {

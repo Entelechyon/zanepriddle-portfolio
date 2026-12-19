@@ -9,7 +9,15 @@
     "verbatimModuleSyntax": true,
     "erasableSyntaxOnly": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": [
+      "node"
+    ],
+    "rewriteRelativeImportExtensions": true
   },
-  "include": ["src", "api", "scripts", "test"]
+  "include": [
+    "src",
+    "api",
+    "scripts",
+    "test"
+  ]
 }
