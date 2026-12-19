@@ -21,7 +21,7 @@ const builds = [
   },
   {
     title: "Systems that bring work in",
-    body: "Enquiry capture, follow-up, quoting and win-backs, so fewer leads go quiet.",
+    body: "Your website and what sits behind it: enquiry capture, follow-up, quoting and win-backs, so fewer leads go quiet.",
   },
 ];
 
@@ -36,6 +36,7 @@ const notAFit = [
   "You mainly want advice or a strategy deck rather than something built",
   "You’re looking for the lowest price above everything else",
   "You need a large platform rebuild rather than a working system in a week",
+  "You only want your website to look nicer, with nothing new working behind it",
 ];
 
 const questions = [
@@ -46,6 +47,10 @@ const questions = [
   {
     q: "Will it work with the tools I already use?",
     a: "Usually, yes. I build around the tools your team already uses, and I’ll tell you up front if something needs to change.",
+  },
+  {
+    q: "Do you build websites?",
+    a: "Yes, when the site is part of the fix: it captures enquiries, takes bookings or sends quotes. A new look on its own, with nothing working behind it, isn’t what I do.",
   },
   {
     q: "What does the retainer cost, and can I stop?",
