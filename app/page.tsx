@@ -10,7 +10,7 @@ const FIRST_WEEK_PRICE = "A$2,000";
 const loop = [
   "On a call, you show me the job that eats your week.",
   "I build a rough working version while we’re still talking.",
-  "Most changes are finished that night, and all of them within two days.",
+  "Most agreed changes are finished that night. Everything in the agreed scope that’s in my hands is done within two business days of the session.",
   "At each check-in you click through it yourself, rather than watch me demo it.",
 ];
 
@@ -21,7 +21,7 @@ const builds = [
   },
   {
     title: "Systems that bring work in",
-    body: "Enquiry capture, follow-up, quoting and win-backs, so fewer leads go quiet.",
+    body: "Your website and what sits behind it: enquiry capture, follow-up, quoting and win-backs, so fewer leads go quiet.",
   },
 ];
 
@@ -36,6 +36,7 @@ const notAFit = [
   "You mainly want advice or a strategy deck rather than something built",
   "You’re looking for the lowest price above everything else",
   "You need a large platform rebuild rather than a working system in a week",
+  "You only want your website to look nicer, with nothing new working behind it",
 ];
 
 const questions = [
@@ -48,8 +49,12 @@ const questions = [
     a: "Usually, yes. I build around the tools your team already uses, and I’ll tell you up front if something needs to change.",
   },
   {
+    q: "Do you build websites?",
+    a: "Yes, when the site is part of the fix: it captures enquiries, takes bookings or sends quotes. A new look on its own, with nothing working behind it, isn’t what I do.",
+  },
+  {
     q: "What does the retainer cost, and can I stop?",
-    a: "It’s priced once we both know what’s worth running, and you can stop at any time.",
+    a: "It’s optional. If you want one, it’s priced once we both know what’s worth running, and you can stop at any time. Without it, the system is still yours.",
   },
 ];
 
@@ -76,7 +81,7 @@ export default function Home() {
           </p>
           <div className="mt-10">
             <Link href="/teardown" className={ctaClass}>
-              Get my free teardown
+              Get my free review
             </Link>
           </div>
         </div>
@@ -113,8 +118,12 @@ export default function Home() {
           <div>
             <h2 className={h2Class}>Who I am</h2>
             <p className="mt-4 text-lg leading-relaxed text-[#2f2c27]">
-              I’m Zane, based in Melbourne. I built Editorial Desk, a working publishing system,
-              and Placement Desk, and designed the operating system for a labour hire business.
+              I’m Zane, based in Melbourne. I’ve built over 50 websites, along with membership
+              sites and all sorts of systems behind them.
+            </p>
+            <p className="mt-4 text-lg leading-relaxed text-[#2f2c27]">
+              Most recently I built Editorial Desk, a working publishing system, and designed the
+              operating system for a labour hire business.
             </p>
             <p className="mt-4 text-lg leading-relaxed text-[#2f2c27]">
               I work the way a forward-deployed engineer does: inside your business, building while
@@ -168,10 +177,16 @@ export default function Home() {
             <p className="mt-5 text-lg font-medium leading-relaxed text-[#1f1d19]">
               If I can’t show you a rough working version on our first call, you don’t pay.
             </p>
+            <p className="mt-2 text-base leading-relaxed text-[#625e55]">
+              When you book, we agree in writing which job we’re tackling and what the first
+              version needs to do. If I show you that working on the call, the {FOUNDING_PRICE} is
+              payable. If I can’t, you owe nothing.
+            </p>
           </div>
           <p className="mt-8 text-base leading-relaxed text-[#625e55]">
-            After the first week, we build out whatever’s worth building next. Then I host and
-            improve it on a monthly retainer.
+            The week ends there. You keep the system, and you’re free to walk away. If you want
+            more, we can scope the next build, and I can host and improve it on an optional
+            monthly retainer.
           </p>
         </div>
       </section>
@@ -190,7 +205,7 @@ export default function Home() {
       </section>
       <section className={`${sectionClass} bg-[#e8e1d5]`}>
         <div className="mx-auto max-w-[56rem]">
-          <h2 className={h2Class}>Start with a free teardown</h2>
+          <h2 className={h2Class}>Start with a free website and workflow review</h2>
           <p className="mt-5 text-lg leading-relaxed text-[#2f2c27]">
             Tell me about your business and the job that eats your week. If I can help, you get a
             five-minute video with:
@@ -200,12 +215,12 @@ export default function Home() {
             <li>One question that tells us both whether the first week is worth it for you</li>
           </ul>
           <p className="mt-6 text-base text-[#625e55]">
-            I read every request and do 3 teardowns a week. If yours isn’t something I can help
+            I read every request and do 5 reviews a week. If yours isn’t something I can help
             with, I’ll tell you so rather than send a video.
           </p>
           <div className="mt-10">
             <Link href="/teardown" className={ctaClass}>
-              Get my free teardown
+              Get my free review
             </Link>
           </div>
         </div>

@@ -4,7 +4,7 @@ import { getEntry } from "@/lib/pipeline/store";
 import { submitQuestionnaire } from "./actions";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Teardown questionnaire | Built-In Growth", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Review questionnaire | Built-In Growth", robots: { index: false, follow: false } };
 
 export default async function QuestionnairePage({ searchParams }: { searchParams: Promise<{ token?: string; issue?: string }> }) {
   const { token, issue } = await searchParams;
@@ -13,7 +13,7 @@ export default async function QuestionnairePage({ searchParams }: { searchParams
   const open = entry && !entry.contact_stopped_at && !entry.questionnaire &&
     (entry.status === "Accepted" || (entry.status === "Teardown queued" && !entry.video_url));
   return <main className="mx-auto max-w-xl space-y-4 p-6">
-    <h1 className="text-3xl font-bold">Built-In Growth teardown questionnaire</h1>
+    <h1 className="text-3xl font-bold">Built-In Growth review questionnaire</h1>
     {open ? <>
       <p>These questions are optional. Please don’t include passwords, customer records or anything confidential.</p>
       {issue && <p role="alert">{issue === "invalid" ? "Use an HTTPS recording link and keep each answer under 2,000 characters."

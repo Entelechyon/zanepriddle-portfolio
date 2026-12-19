@@ -17,7 +17,7 @@ export default function ThanksPage() {
           </h1>
           <p className="mt-6 text-lg text-[#3d3932]">Here’s what happens next:</p>
           <ol className="mt-4 list-decimal space-y-3 pl-6 text-lg leading-relaxed text-[#2f2c27]">
-            <li>I read every request. Within 2 working days, I’ll email to say whether I can help and which week your teardown is in.</li>
+            <li>I read every request. Within 2 working days, I’ll email to say whether I can help and which week your review is in.</li>
             <li>That week, you’ll get a five-minute video: the one fix I’d make first, and one question for you.</li>
             <li>
               If you want it built, reply and we’ll book your first week. If not, keep the video and

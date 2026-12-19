@@ -31,7 +31,7 @@ function Card({ entry, mail, overdue }: { entry: Entry; mail: MailRow[]; overdue
   const acceptedMail = mail.some((m) => m.kind === "accepted" && m.sent_at);
   return <article id={entry.id} className="space-y-3 rounded-xl border border-stone-300 bg-white p-5 [overflow-wrap:anywhere]">
     <div>
-      <h3 className="text-xl font-semibold">{req.name} · {req.website}</h3>
+      <h3 className="text-xl font-semibold">{req.name}{req.website ? ` · ${req.website}` : ""}</h3>
       <p className="text-sm">{req.email} · {entry.status} · Received {dateLabel(today(entry.created_at))}</p>
     </div>
     <p><strong>Next:</strong> {entry.next_action}{entry.due_date && <> · <span className={overdue ? "font-semibold text-red-800" : ""}>
