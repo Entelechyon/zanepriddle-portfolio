@@ -1,6 +1,9 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { live } from "@/lib/live/config";
+import { provision } from "@/lib/live/workspace";
 import { decisionToken, endSession, isAdmin, startSession } from "@/lib/pipeline/security";
 import { decide, markBooked, prepareTeardown, queue, stopContact, type MailKind } from "@/lib/pipeline/store";
 import { httpsUrl, uuid } from "@/lib/pipeline/input";
@@ -56,6 +59,8 @@ export async function manageEntry(form: FormData) {
   }
   if (op === "booked") {
     const changed = await markBooked(id).catch(() => false);
+    // Make the live-call workspace in the background (Cal.com does the same on booking).
+    if (changed && live.enabled()) after(() => provision(id).catch((e) => console.error("workspace", e)));
     done(changed ? "booked" : "unchanged", id);
   }
   if (op === "stop") {

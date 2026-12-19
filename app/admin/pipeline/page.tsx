@@ -5,6 +5,8 @@ import { listEntries, listMail, statuses, type Entry, type MailRow } from "@/lib
 import { logout, manageEntry, recordDecision } from "./actions";
 import { Login } from "./login";
 import { DeliveryControls, deliveryResults } from "./delivery";
+import { WorkspacePanel, workspaceResults } from "./workspace";
+import { listWorkspaces, type Workspace } from "@/lib/live/workspace";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Client pipeline | Built-In Growth", robots: { index: false, follow: false } };
@@ -26,7 +28,7 @@ const results: Record<string, string> = {
   "mail-pending": "Email still pending. Check the delivery row before retrying.",
 };
 
-function Card({ entry, mail, overdue }: { entry: Entry; mail: MailRow[]; overdue: boolean }) {
+function Card({ entry, mail, overdue, workspace }: { entry: Entry; mail: MailRow[]; overdue: boolean; workspace?: Workspace }) {
   const req = entry.request;
   const acceptedMail = mail.some((m) => m.kind === "accepted" && m.sent_at);
   return <article id={entry.id} className="space-y-3 rounded-xl border border-stone-300 bg-white p-5 [overflow-wrap:anywhere]">
@@ -83,6 +85,7 @@ function Card({ entry, mail, overdue }: { entry: Entry; mail: MailRow[]; overdue
       <input type="hidden" name="op" value="booked" />
       <button className={button}>Mark call booked</button>
     </form>}
+    <WorkspacePanel entry={entry} workspace={workspace} />
     <DeliveryControls entry={entry} />
     <details open={mail.some((m) => !m.sent_at)} className="space-y-2">
       <summary className="cursor-pointer font-semibold">Email delivery</summary>
@@ -114,9 +117,9 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
     <h1 className="text-3xl font-bold">Built-In Growth pipeline</h1>
     <Login failed={search.login === "failed"} />
   </main>;
-  let entries: Entry[], mail: Awaited<ReturnType<typeof listMail>>;
+  let entries: Entry[], mail: Awaited<ReturnType<typeof listMail>>, workspaces: Workspace[];
   try {
-    [entries, mail] = await Promise.all([listEntries(), listMail()]);
+    [entries, mail, workspaces] = await Promise.all([listEntries(), listMail(), listWorkspaces()]);
   } catch {
     return <main className="p-6"><h1>Built-In Growth pipeline</h1><p>Database unavailable. Check configuration and migration.</p></main>;
   }
@@ -124,8 +127,9 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
   const late = (e: Entry) => !!e.due_date && e.due_date < date;
   const delivery = new Map<string, MailRow[]>();
   for (const row of mail) delivery.set(row.entry_id, [...(delivery.get(row.entry_id) ?? []), row]);
-  const card = (entry: Entry) => <Card key={entry.id} entry={entry} overdue={late(entry)} mail={delivery.get(entry.id) ?? []} />;
-  const messages = { ...results, ...deliveryResults };
+  const spaces = new Map(workspaces.map((w) => [w.entry_id, w]));
+  const card = (entry: Entry) => <Card key={entry.id} entry={entry} overdue={late(entry)} mail={delivery.get(entry.id) ?? []} workspace={spaces.get(entry.id)} />;
+  const messages = { ...results, ...deliveryResults, ...workspaceResults };
   const result = typeof search.result === "string" && Object.hasOwn(messages, search.result) ? messages[search.result] : null;
   return <main className="mx-auto max-w-5xl space-y-8 bg-stone-50 p-6">
     <header className="flex flex-wrap items-start justify-between gap-3">

@@ -10,10 +10,11 @@
     "db:migrate": "node scripts/migrate-pipeline.mjs",
     "test:pipeline": "node tests/pipeline.e2e.mjs",
     "test:kit": "node --test tests/kit-optin.test.mjs",
-    "test:live": "node --test tests/live-flow.test.mjs",
-    "test:live:e2e": "node tests/live-builds.e2e.mjs"
+    "test:live": "node --test tests/live-flow.test.mjs tests/live-workspace.test.mjs",
+    "test:live:e2e": "node tests/live-builds.e2e.mjs && node tests/live-workspace.e2e.mjs"
   },
   "dependencies": {
+    "libsodium-wrappers": "^0.8.4",
     "next": "15.5.24",
     "pg": "8.23.1",
     "react": "19.1.0",
@@ -22,6 +23,7 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3",
     "@tailwindcss/postcss": "^4",
+    "@types/libsodium-wrappers": "^0.8.2",
     "@types/node": "^20",
     "@types/pg": "8.23.1",
     "@types/react": "^19",
