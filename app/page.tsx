@@ -114,8 +114,7 @@ export default function Home() {
             <h2 className={h2Class}>Who I am</h2>
             <p className="mt-4 text-lg leading-relaxed text-[#2f2c27]">
               I’m Zane, based in Melbourne. I’ve built over 50 websites, along with membership
-              sites and all sorts of systems behind them. None of it was at big commercial scale,
-              and I built each one myself.
+              sites and all sorts of systems behind them.
             </p>
             <p className="mt-4 text-lg leading-relaxed text-[#2f2c27]">
               Most recently I built Editorial Desk, a working publishing system, and designed the
