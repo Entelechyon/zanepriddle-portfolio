@@ -9,7 +9,9 @@
     "lint": "eslint",
     "db:migrate": "node scripts/migrate-pipeline.mjs",
     "test:pipeline": "node tests/pipeline.e2e.mjs",
-    "test:kit": "node --test tests/kit-optin.test.mjs"
+    "test:kit": "node --test tests/kit-optin.test.mjs",
+    "test:live": "node --test tests/live-flow.test.mjs",
+    "test:live:e2e": "node tests/live-builds.e2e.mjs"
   },
   "dependencies": {
     "next": "15.5.24",

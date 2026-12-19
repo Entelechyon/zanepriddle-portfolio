@@ -10,7 +10,11 @@ The teardown form saves requests in Postgres, sends the two existing Resend emai
 
 See [client pipeline setup](docs/client-pipeline.md) for the schema, deployment order, environment variables, copy approval and isolated test procedure.
 
-After a call is booked, the pipeline carries on through prototype shown, paid, week done, retainer and closed. The [delivery kit](delivery/README.md) explains each stage, and [`delivery/starter`](delivery/starter/README.md) is the project to copy for each client. Run `npm run db:migrate -- --apply` before deploying it (migration 003 is additive).
+After a call is booked, the pipeline carries on through prototype shown, paid, week done, retainer and closed. The [delivery kit](delivery/README.md) explains each stage, and the [starter repo](https://github.com/Entelechyon/built-in-growth-starter) is the template for each client. Run `npm run db:migrate -- --apply` before deploying it (migrations 003 and 004 are additive).
+
+## Live-call builds
+
+Switched off unless `LIVE_CALL_MODE=on`. Each client repo's Build workflow reports every attempt to `POST /api/live/build-callback`, signed with `LIVE_CALLBACK_SECRET`. A failed attempt is retried up to 3 times through `LIVE_GITHUB_TOKEN` (a fine-grained token with Contents: write on client repos). A pass, a give-up or a deploy problem goes to your phone through ntfy (`NTFY_TOPIC`, a long random name). `npm run test:live` runs the checks; `test:live:e2e` runs the whole report loop against a local Postgres with GitHub and ntfy stubbed.
 
 The first-week prices are `FOUNDING_PRICE` (first five clients) and `FIRST_WEEK_PRICE` in `app/page.tsx`. The demo video slot is a placeholder in the same file.
 
