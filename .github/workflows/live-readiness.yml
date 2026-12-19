@@ -1,0 +1,21 @@
+name: Live-call readiness
+# Every 15 minutes, asks the site to check any first call starting in the next
+# 20 to 50 minutes. Does nothing until LIVE_CRON_SECRET is set as a repo secret.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run the readiness check
+        env:
+          SECRET: ${{ secrets.LIVE_CRON_SECRET }}
+          ORIGIN: ${{ vars.LIVE_SITE_ORIGIN || 'https://zanepriddle.com' }}
+        run: |
+          [ -n "$SECRET" ] || { echo "LIVE_CRON_SECRET not set; skipping."; exit 0; }
+          curl -fsS -X POST "$ORIGIN/api/live/readiness" -H "Authorization: Bearer $SECRET"

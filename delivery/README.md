@@ -2,6 +2,8 @@
 
 How a client goes from a free review to a handed-over system. The pipeline at `/admin/pipeline` tracks where each client is; the starter project holds the code and documents for each build.
 
+The starter lives in its own private template repo, [Entelechyon/built-in-growth-starter](https://github.com/Entelechyon/built-in-growth-starter), so each client's workspace can be made from it. Paths below such as `JOB_SHEET.md` are in that repo. With `LIVE_CALL_MODE=on`, Call booked makes the workspace automatically and the first call runs from the live call page: see [WORKSPACE_RUNBOOK.md](WORKSPACE_RUNBOOK.md).
+
 Sources: the first call run sheet, the first week scope and terms, the FDE delivery playbook (Claude Docs) and the 19 Dec 2026 delivery review.
 
 ## The two tests
@@ -28,8 +30,8 @@ Anything bigger is split into later builds.
 | --- | --- | --- | --- |
 | Teardown queued | Record the video. Decide the specific first week you'd sell them, or that they don't need one | | **Email the review** with the three first-week lines |
 | Teardown sent | They reply: send page 1 of the job sheet and the booking link | `JOB_SHEET.md` | **Open scope email** |
-| Call booked | Copy the starter, load their examples, check access | `starter/`, `ACCESS.md`, `FIRST_CALL.md` | |
-| (first call) | 90-minute working session, Test 1 | `FIRST_CALL.md`, `npm run cases` | **First-call test passed**, or **Close** with "First-call test not met (no charge)" |
+| Call booked | Make the workspace from the starter (automatic in live mode), load their examples, check access | the starter repo, `ACCESS.md`, `FIRST_CALL.md` | **Make workspace**, **Run readiness check** |
+| (first call) | 90-minute working session, Test 1 | `FIRST_CALL.md`, live call page, `npm run cases` | **First-call test passed**, or **Close** with "First-call test not met (no charge)" |
 | Prototype shown | Send the Stripe link; finish the agreed scope within two business days | Stripe payment link | **Save payment link**, **Open payment email**, **I've sent the payment email** |
 | Prototype shown / Paid | Daily check-in notes, reverse demo, shadow run on day 4 | `CHECKIN_NOTE.md` | **Mark paid (checked in Stripe)** |
 | Paid | Test 2 on Friday, handover | `RUNBOOK.md` | **Record Friday outcome** |
@@ -42,4 +44,4 @@ The week ends on the fifth business day counting the first session, so a Monday 
 Apart from the review email, nothing after a review is sent emails the client by itself: the email buttons open a prefilled draft in your own mail app.
 
 ## After every client: harvest
-Within a week of handover, copy anything reusable back into `starter/`: a better `decide()` pattern, a connector, a check, a sharper line in a template. Strip the client's details first.
+Within a week of handover, copy anything reusable back into the starter repo's `src/components/` or `examples/`: a better `decide()` pattern, a connector, a check, a sharper line in a template. Strip the client's details first and add fictional cases.
