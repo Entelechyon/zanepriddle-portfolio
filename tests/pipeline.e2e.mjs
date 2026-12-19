@@ -76,6 +76,8 @@ try {
     "Refusing to reuse an existing pipeline table. Create a fresh pipeline_test database.");
   await db.query(await readFile("db/migrations/001-client-pipeline.sql", "utf8"));
   await db.query(await readFile("db/migrations/002-mail-payload-fingerprint.sql", "utf8"));
+  await db.query(await readFile("db/migrations/003-delivery-stages.sql", "utf8"));
+  await db.query(await readFile("db/migrations/003-delivery-stages.sql", "utf8")); // repeatable
   await start();
   browser = await chromium.launch({ executablePath: process.env.PIPELINE_TEST_CHROMIUM || undefined, args: ["--no-sandbox"] });
   const anon = await (await browser.newContext()).newPage();
@@ -160,6 +162,44 @@ try {
   await admin.getByRole("button", { name: "Mark call booked" }).click();
   await admin.getByText("Call marked booked.").waitFor();
 
+  // Delivery stages: prototype shown, payment link, paid, week done, usage checks, retainer, closed.
+  const mailBefore = (await allMail()).length;
+  const step = async (name, message) => {
+    await admin.getByRole("button", { name }).click();
+    await admin.getByText(message, { exact: true }).waitFor();
+  };
+  await step("Done-test met: prototype shown", "Prototype shown. The fee is payable: send the payment link next.");
+  assert.equal((await row(entryId)).status, "Prototype shown");
+  assert.ok((await row(entryId)).week_ends);
+  await admin.locator("input[name=payment_link]").fill("http://not-https.example.test/pay");
+  await admin.getByRole("button", { name: "Save payment link" }).click();
+  await admin.getByText("Paste a valid HTTPS Stripe payment link.").waitFor();
+  await admin.locator("input[name=payment_link]").fill("https://buy.stripe.example.test/fake");
+  await step("Save payment link", "Payment link saved. Open the payment email, check it and send it.");
+  const paymentHref = await admin.getByRole("link", { name: "Open payment email" }).getAttribute("href");
+  assert.ok(paymentHref.startsWith("mailto:" + encodeURIComponent(example.email)));
+  assert.match(decodeURIComponent(paymentHref), /https:\/\/buy\.stripe\.example\.test\/fake/);
+  assert.equal(await admin.getByRole("button", { name: "Mark paid (checked in Stripe)" }).count(), 0);
+  await step("I've sent the payment email", "Payment email recorded as sent.");
+  await step("Mark paid (checked in Stripe)", "Payment recorded.");
+  assert.equal((await row(entryId)).status, "Paid");
+  await step("Go/no-go passed: week done", "Week marked done. The 2-week usage check is due in 14 days.");
+  assert.match(decodeURIComponent(await admin.getByRole("link", { name: "Open 2-week check email" }).getAttribute("href")), /2 weeks since handover/);
+  await step("2-week check done", "Usage check recorded.");
+  await step("4-week check done", "Usage check recorded.");
+  await step("Start retainer", "Retainer started. First monthly check-in is due in 30 days.");
+  await step("Log monthly check-in", "Check-in logged. Next one is due in 30 days.");
+  assert.equal((await row(entryId)).status, "Retainer");
+  await admin.getByText("Close with a reason").click();
+  await admin.locator("select[name=reason]").selectOption("Retainer ended");
+  await admin.locator("input[name=note]").fill("Fictional test close");
+  await step("Close this client", "Closed.");
+  const closed = await row(entryId);
+  assert.equal(closed.status, "Closed");
+  assert.equal(closed.close_reason, "Retainer ended");
+  assert.equal(closed.due_date, null);
+  assert.equal((await allMail()).length, mailBefore, "Delivery steps must not send email by themselves");
+
   // Five parallel acceptances with one slot already occupied: four fill the first week and one rolls over.
   const extra = [data(1), data(2), data(3), data(4), data(5), data(6, { task: "triage unavailable" })];
   for (const item of extra) assert.equal((await submit(item)).status, 200);
@@ -203,7 +243,7 @@ try {
   await eventually(async () => (await row(noAi.requestId)).triage_state === "skipped");
   assert.ok(await byKind(noAi.requestId, "confirmation"));
   assert.equal((await events()).filter((event) => event.type === "forbidden-kit").length, 0);
-  console.log("PASS: browser intake and triage, scanner-safe accept, questionnaire, changed email held, video retry without duplicates, booked status, capacity race, decline, signed-link expiry/tampering, duplicate form, and optional AI.");
+  console.log("PASS: browser intake and triage, scanner-safe accept, questionnaire, changed email held, video retry without duplicates, booked status, delivery stages to close, capacity race, decline, signed-link expiry/tampering, duplicate form, and optional AI.");
 } catch (error) {
   console.error(logs);
   throw error;

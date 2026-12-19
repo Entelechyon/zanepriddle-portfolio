@@ -4,6 +4,7 @@ import { dateLabel, today } from "@/lib/pipeline/dates";
 import { listEntries, listMail, statuses, type Entry, type MailRow } from "@/lib/pipeline/store";
 import { logout, manageEntry, recordDecision } from "./actions";
 import { Login } from "./login";
+import { DeliveryControls, deliveryResults } from "./delivery";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Client pipeline | Built-In Growth", robots: { index: false, follow: false } };
@@ -82,6 +83,7 @@ function Card({ entry, mail, overdue }: { entry: Entry; mail: MailRow[]; overdue
       <input type="hidden" name="op" value="booked" />
       <button className={button}>Mark call booked</button>
     </form>}
+    <DeliveryControls entry={entry} />
     <details open={mail.some((m) => !m.sent_at)} className="space-y-2">
       <summary className="cursor-pointer font-semibold">Email delivery</summary>
       {mail.map((m) => <div key={m.kind} className="flex flex-wrap items-center gap-2 text-sm">
@@ -123,7 +125,8 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
   const delivery = new Map<string, MailRow[]>();
   for (const row of mail) delivery.set(row.entry_id, [...(delivery.get(row.entry_id) ?? []), row]);
   const card = (entry: Entry) => <Card key={entry.id} entry={entry} overdue={late(entry)} mail={delivery.get(entry.id) ?? []} />;
-  const result = typeof search.result === "string" && Object.hasOwn(results, search.result) ? results[search.result] : null;
+  const messages = { ...results, ...deliveryResults };
+  const result = typeof search.result === "string" && Object.hasOwn(messages, search.result) ? messages[search.result] : null;
   return <main className="mx-auto max-w-5xl space-y-8 bg-stone-50 p-6">
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div><h1 className="text-3xl font-bold">Built-In Growth pipeline</h1><p>Teardown requests · Melbourne time</p></div>

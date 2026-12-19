@@ -1,0 +1,17 @@
+{
+  "name": "client-system",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.ts\"",
+    "cases": "node scripts/run-cases.ts",
+    "check": "tsc --noEmit",
+    "verify": "npm run check && npm test && npm run cases"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "typescript": "^5"
+  }
+}

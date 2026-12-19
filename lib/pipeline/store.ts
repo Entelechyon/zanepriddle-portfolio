@@ -4,7 +4,8 @@ import { pipeline } from "./config";
 import { nextMonday, plusDays, replyDue } from "./dates";
 import type { Questionnaire, TeardownRequest } from "./input";
 
-export const statuses = ["New", "Accepted", "Declined", "Teardown queued", "Teardown sent", "Call booked"] as const;
+export const statuses = ["New", "Accepted", "Declined", "Teardown queued", "Teardown sent", "Call booked",
+  "Prototype shown", "Paid", "Week done", "Retainer", "Closed"] as const;
 export type Status = typeof statuses[number];
 export type MailKind = "alert" | "confirmation" | "accepted" | "declined" | "teardown";
 export type Entry = {
@@ -12,10 +13,17 @@ export type Entry = {
   teardown_week: string | null; created_at: Date; decided_at: Date | null;
   triage_state: string; triage_fit: string | null; triage_first_fix: string | null;
   triage_suggested_week: string | null; questionnaire: Questionnaire | null; video_url: string | null; contact_stopped_at: Date | null;
+} & Delivery;
+export type Delivery = {
+  prototype_at: Date | null; week_ends: string | null; payment_link: string | null; payment_link_sent_at: Date | null;
+  paid_at: Date | null; week_done_at: Date | null; usage_check_2w_at: Date | null; usage_check_4w_at: Date | null;
+  retainer_at: Date | null; closed_at: Date | null; close_reason: string | null; close_note: string | null;
 };
 export type MailRow = { kind: MailKind; sent_at: Date | null; last_error: string | null };
 const columns = `id, request, status, next_action, due_date::text, teardown_week::text, created_at, decided_at,
-  triage_state, triage_fit, triage_first_fix, triage_suggested_week::text, questionnaire, video_url, contact_stopped_at`;
+  triage_state, triage_fit, triage_first_fix, triage_suggested_week::text, questionnaire, video_url, contact_stopped_at,
+  prototype_at, week_ends::text, payment_link, payment_link_sent_at, paid_at, week_done_at,
+  usage_check_2w_at, usage_check_4w_at, retainer_at, closed_at, close_reason, close_note`;
 
 export async function getEntry(id: string) {
   return (await db().query<Entry>("SELECT " + columns + " FROM teardown_entries WHERE id = $1", [id])).rows[0];

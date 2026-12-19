@@ -1,0 +1,21 @@
+[
+  {
+    "id": "example-1",
+    "note": "Replace these with 10 to 30 of the client's real past cases, in the mix they really arrive in. Remove names and contact details first.",
+    "input": { "id": "example-1", "from": "customer@example.test", "message": "Hi, how much for a double kayak on Saturday?" },
+    "expected": { "kind": "quote", "reply": "quote-template" },
+    "why": "Price question, even though it mentions a day"
+  },
+  {
+    "id": "example-2",
+    "input": { "id": "example-2", "from": "customer@example.test", "message": "Are you available to book a group of 6 next week?" },
+    "expected": { "kind": "booking", "reply": "booking-link" },
+    "why": "Asks to book"
+  },
+  {
+    "id": "example-awkward",
+    "input": { "id": "example-awkward", "from": "customer@example.test", "message": "I left my sunglasses in the van yesterday" },
+    "expected": { "kind": "other", "reply": "pass-to-person" },
+    "why": "The awkward one: not a sale, a person should answer"
+  }
+]
