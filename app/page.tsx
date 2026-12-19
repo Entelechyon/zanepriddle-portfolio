@@ -102,7 +102,7 @@ function JobSheet() {
           <span className="label text-ink-mute">Example</span>
         </div>
         <p className="label mt-4 !text-xs text-ink-mute">The job that eats the week</p>
-        <p className="display mt-1.5 text-2xl !leading-tight !tracking-[-0.02em]">Quote requests sit in the inbox until Friday.</p>
+        <p className="display mt-1.5 text-2xl !leading-tight !tracking-[-0.02em]">Quote requests sit in the inbox until&nbsp;Friday.</p>
         <ul className="stagger mt-4" style={{ "--d": "250ms" } as React.CSSProperties}>
           <li className="flex items-center gap-3 border-t border-rule py-2.5" style={{ "--i": 0 } as React.CSSProperties}>
             <Ticked delay={700} /> New enquiry sorted, reply drafted
@@ -140,12 +140,12 @@ export default function Home() {
           <p className="label text-orange-text">Built-In Growth</p>
           <h1 className="display mt-6 text-[clamp(2.75rem,6vw,5.5rem)] !leading-[0.98]">Show me the job that eats your week.</h1>
           <p className="display mt-5 text-[clamp(1.4rem,2.6vw,2.25rem)] !font-bold !leading-[1.25] !tracking-[-0.02em]">
-            <span className="mark">I’ll build the system that does it.</span>
+            <span className="mark">I’ll build the system that does&nbsp;it.</span>
           </p>
           <p className="mt-7 max-w-[35rem] text-[1.1875rem] leading-relaxed text-ink-soft">
             I build working systems inside your business: the ones that run the work, and the ones
             that bring it in. If I can help, I’ll send a free five-minute video showing what I’d fix
-            first. If you book a paid week, I’ll build the first version with you on our call.
+            first. If you book a paid week, I’ll build the first version with you <span className="whitespace-nowrap">on our call.</span>
           </p>
           <div id="hero-cta" className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-4">
             <Link href="/teardown" className="btn btn-lift min-h-[3.75rem] px-7 text-lg">
@@ -336,7 +336,7 @@ export default function Home() {
       <section id="review" className={`${wrap} pb-24 pt-24 sm:pt-28`}>
         <div className="sheet !bg-orange p-7 shadow-[12px_12px_0_var(--ink)] sm:p-12 lg:p-[4.5rem]">
           <h2 className="display max-w-[56rem] text-[clamp(2.25rem,5.4vw,5rem)] !leading-[0.95] !tracking-[-0.045em]">
-            Start with a free website and workflow review
+            Start with a free website and workflow&nbsp;review
           </h2>
           <div className="mt-9 flex flex-wrap items-end gap-x-14 gap-y-8">
             <div className="min-w-0 flex-[2_1_27rem] text-lg leading-normal">
@@ -346,7 +346,7 @@ export default function Home() {
               </p>
               <ul className="mt-3.5 list-disc space-y-1 pl-5 font-semibold">
                 <li>The one fix I’d make first, and why.</li>
-                <li>Three other improvements I’d recommend for your business.</li>
+                <li>Three other improvements I’d recommend for your&nbsp;business.</li>
                 <li>What we could realistically build together in one week.</li>
               </ul>
               <p className="mt-5 text-[0.9375rem]">

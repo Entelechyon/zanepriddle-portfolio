@@ -14,7 +14,7 @@ export default function TeardownPage() {
         <div className="mx-auto max-w-[42rem]">
           <p className="label text-orange-text">Free video review</p>
           <h1 className="display mt-5 text-[clamp(2.25rem,5.5vw,3.75rem)] !leading-[0.98]">
-            Request your free website and workflow review
+            Request your free website and workflow&nbsp;review
           </h1>
           <p className="mt-5 text-lg leading-relaxed text-ink-soft">
             Your details and three short answers, about two minutes. I read every request and do
