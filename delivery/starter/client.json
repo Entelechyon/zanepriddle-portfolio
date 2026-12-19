@@ -1,0 +1,13 @@
+{
+  "client": "Fictional Kayak Hire",
+  "job": "New enquiries are acknowledged, logged and followed up",
+  "decisionMaker": "Name, role",
+  "ownerAfterGoLive": "Name, role",
+  "firstSession": "2027-01-11",
+  "weekEnds": "2027-01-18",
+  "checkInLink": "https://cal.com/your-name/check-in",
+  "pipelineEntry": "https://zanepriddle.com/admin/pipeline#entry-id",
+  "accounts": [
+    { "service": "Vercel", "owner": "client", "access": "Invited as member, removed at handover" }
+  ]
+}

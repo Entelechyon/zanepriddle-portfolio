@@ -29,13 +29,17 @@ const PUBLIC_HOLIDAYS = new Set([
   "2027-06-14", "2027-11-02", "2027-12-27", "2027-12-28",
 ]);
 
-export function replyDue(now = new Date()) {
-  let date = today(now);
+export function addBusinessDays(start: string, count: number) {
+  let date = start;
   let added = 0;
-  while (added < 2) {
+  while (added < count) {
     date = plusDays(date, 1);
     const day = new Date(date + "T00:00:00Z").getUTCDay();
     if (day !== 0 && day !== 6 && !PUBLIC_HOLIDAYS.has(date)) added++;
   }
   return date;
+}
+
+export function replyDue(now = new Date()) {
+  return addBusinessDays(today(now), 2);
 }

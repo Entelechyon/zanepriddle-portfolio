@@ -1,5 +1,6 @@
 import { dateLabel, replyDue } from "./dates";
 import { FIELDS, type TeardownRequest } from "./input";
+import { firstWeekPrice, type ReviewOffer } from "./offer";
 
 function replyByDate(now: Date) {
   return dateLabel(replyDue(now)).replace(/ 20\d{2}$/, "");
@@ -75,7 +76,15 @@ Thanks for sending this through. I’ve read it, and I don’t think I’m the r
 I’m glad you asked, and I hope the business has a good year.` + signoff(contact),
   };
 }
-export function teardownCopy(name: string, video: string, booking: string, contact: string): Copy {
+export function teardownCopy(name: string, video: string, offer: ReviewOffer | null, contact: string): Copy {
+  const next = offer ? `What I noticed: ${offer.finding}
+
+I'd spend our first week fixing that. By Friday, you'd have ${offer.friday}.
+
+It's ${firstWeekPrice}. On our first call, we'll ${offer.proof}. If I can't get that working on the call, you owe nothing.
+
+If that sounds worthwhile, reply and I'll send you exactly what we'll build, what I need from you, and a time for the first call.`
+    : `I don't think this one needs a paid build. Use the fix, and reply if you get stuck.`;
   return {
     subject: "Your website and workflow review is ready",
     text: `Hi ${first(name)},
@@ -85,11 +94,6 @@ ${video}
 
 The fix is yours to use, whatever you decide.
 
-If you’d like me to build it, book your first session here:
-${booking}
-
-Before that session we agree in writing which job we’re tackling and what the first version needs to do. If I can’t show you that working on the call, you don’t pay.
-
-No pressure either way.` + signoff(contact),
+${next}` + signoff(contact),
   };
 }

@@ -10,6 +10,8 @@ The teardown form saves requests in Postgres, sends the two existing Resend emai
 
 See [client pipeline setup](docs/client-pipeline.md) for the schema, deployment order, environment variables, copy approval and isolated test procedure.
 
+After a call is booked, the pipeline carries on through prototype shown, paid, week done, retainer and closed. The [delivery kit](delivery/README.md) explains each stage, and [`delivery/starter`](delivery/starter/README.md) is the project to copy for each client. Run `npm run db:migrate -- --apply` before deploying it (migration 003 is additive).
+
 The first-week prices are `FOUNDING_PRICE` (first five clients) and `FIRST_WEEK_PRICE` in `app/page.tsx`. The demo video slot is a placeholder in the same file.
 
 ## Stack

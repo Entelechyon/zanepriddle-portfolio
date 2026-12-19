@@ -42,7 +42,7 @@ const data = (i, other = {}) => ({
 const submit = (item) => fetch(base + "/api/teardown", {
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(item),
 });
-async function start(ai = true, booking = "https://cal.example.test/fake") {
+async function start(ai = true, contact = "owner@example.test") {
   logs = "";
   server = spawn(process.execPath, ["--import", "./tests/provider-stub.mjs",
     "./node_modules/next/dist/bin/next", useBuild ? "start" : "dev",
@@ -51,7 +51,7 @@ async function start(ai = true, booking = "https://cal.example.test/fake") {
       DATABASE_URL: dbUrl.href, RESEND_API_KEY: "local-stub", KIT_API_KEY: "must-not-be-called",
       ANTHROPIC_API_KEY: ai ? "local-stub" : "", PIPELINE_EMAIL_MODE: "test", PIPELINE_TEST_ORIGIN: base,
       PIPELINE_TEST_LOG: log, PIPELINE_ADMIN_PASSWORD: password, PIPELINE_SIGNING_SECRET: signingSecret,
-      CALCOM_BOOKING_URL: booking },
+      CALCOM_BOOKING_URL: "https://cal.example.test/fake", TEARDOWN_TO_EMAIL: contact },
     stdio: ["ignore", "pipe", "pipe"],
   });
   for (const stream of [server.stdout, server.stderr]) stream.on("data", (chunk) => { logs += chunk; });
@@ -76,6 +76,8 @@ try {
     "Refusing to reuse an existing pipeline table. Create a fresh pipeline_test database.");
   await db.query(await readFile("db/migrations/001-client-pipeline.sql", "utf8"));
   await db.query(await readFile("db/migrations/002-mail-payload-fingerprint.sql", "utf8"));
+  await db.query(await readFile("db/migrations/003-delivery-stages.sql", "utf8"));
+  await db.query(await readFile("db/migrations/003-delivery-stages.sql", "utf8")); // repeatable
   await start();
   browser = await chromium.launch({ executablePath: process.env.PIPELINE_TEST_CHROMIUM || undefined, args: ["--no-sandbox"] });
   const anon = await (await browser.newContext()).newPage();
@@ -128,7 +130,15 @@ try {
   assert.equal((await row(entryId)).questionnaire.whyNow, "Quotes are piling up.");
   await admin.goto(base + "/admin/pipeline");
   await admin.locator("input[name=video]").fill("https://video.example.test/ambiguous-send");
-  await admin.getByRole("button", { name: "Email teardown and booking link" }).click();
+  await admin.locator("textarea[name=finding]").fill("Quotes go out from three inboxes and nobody can see which went quiet.");
+  await admin.getByRole("button", { name: "Email the review" }).click();
+  await admin.getByText("Fill in all three first-week lines").waitFor();
+  assert.equal((await row(entryId)).video_url, null);
+  await admin.locator("input[name=video]").fill("https://video.example.test/ambiguous-send");
+  await admin.locator("textarea[name=finding]").fill("Quotes go out from three inboxes and nobody can see which went quiet.");
+  await admin.locator("textarea[name=friday]").fill("By Friday you'd have one list of open quotes, each with a follow-up date.");
+  await admin.locator("textarea[name=proof]").fill("put three of your past quotes through a working version together");
+  await admin.getByRole("button", { name: "Email the review" }).click();
   try {
     await admin.getByText("Video saved. Email pending; check its delivery row.").waitFor({ timeout: 5000 });
   } catch (e) {
@@ -141,7 +151,7 @@ try {
     event.type === "resend-attempt" && event.key === `pipeline/${entryId}/teardown`).length;
   assert.equal(await attempts(), 1);
   await stop();
-  await start(true, "https://cal.example.test/changed");
+  await start(true, "changed-owner@example.test");
   await admin.goto(base + "/admin/pipeline");
   await admin.getByRole("button", { name: "Retry teardown" }).click();
   await admin.getByText(/Email details changed or original details are unavailable/).waitFor();
@@ -155,10 +165,58 @@ try {
   assert.equal((await row(entryId)).status, "Teardown sent");
   const video = (await byKind(entryId, "teardown")).payload.text;
   assert.match(video, /https:\/\/video\.example\.test\/ambiguous-send/);
-  assert.match(video, /https:\/\/cal\.example\.test\/fake/);
+  assert.doesNotMatch(video, /cal\.example\.test/, "The review asks for a reply; the booking link comes with the scope");
+  assert.match(video, /By Friday, you'd have one list of open quotes, each with a follow-up date\./);
+  assert.match(video, /It's A\$1,200\. On our first call, we'll put three of your past quotes through a working version together\./);
+  const scopeHref = decodeURIComponent(await admin.getByRole("link", { name: "Open scope email" }).getAttribute("href"));
+  assert.match(scopeHref, /https:\/\/cal\.example\.test\/fake/);
+  assert.match(scopeHref, /90-minute working session/);
   assert.equal((await allMail()).filter((m) => m.key.endsWith("/teardown")).length, 1);
   await admin.getByRole("button", { name: "Mark call booked" }).click();
   await admin.getByText("Call marked booked.").waitFor();
+
+  // Delivery stages: prototype shown, payment link, paid, week done, usage checks, retainer, closed.
+  const mailBefore = (await allMail()).length;
+  const step = async (name, message) => {
+    await admin.getByRole("button", { name }).click();
+    await admin.getByText(message, { exact: true }).waitFor();
+  };
+  await step("First-call test passed: prototype shown", "First-call test passed. The fee is payable: send the payment link next.");
+  assert.equal((await row(entryId)).status, "Prototype shown");
+  assert.ok((await row(entryId)).week_ends);
+  await admin.locator("input[name=payment_link]").fill("http://not-https.example.test/pay");
+  await admin.getByRole("button", { name: "Save payment link" }).click();
+  await admin.getByText("Paste a valid HTTPS Stripe payment link.").waitFor();
+  await admin.locator("input[name=payment_link]").fill("https://buy.stripe.example.test/fake");
+  await step("Save payment link", "Payment link saved. Open the payment email, check it and send it.");
+  const paymentHref = await admin.getByRole("link", { name: "Open payment email" }).getAttribute("href");
+  assert.ok(paymentHref.startsWith("mailto:" + encodeURIComponent(example.email)));
+  assert.match(decodeURIComponent(paymentHref), /https:\/\/buy\.stripe\.example\.test\/fake/);
+  assert.equal(await admin.getByRole("button", { name: "Mark paid (checked in Stripe)" }).count(), 0);
+  await step("I've sent the payment email", "Payment email recorded as sent.");
+  await step("Mark paid (checked in Stripe)", "Payment recorded.");
+  assert.equal((await row(entryId)).status, "Paid");
+  await admin.locator("select[name=outcome]").selectOption("Assisted");
+  await step("Record Friday outcome", "Friday outcome recorded. Defect fixes are covered for 14 days.");
+  assert.equal((await row(entryId)).friday_outcome, "Assisted");
+  assert.ok((await row(entryId)).defects_until);
+  await step("Friday checks now pass: mark live", "Marked live. The 2-week usage check is due in 14 days.");
+  assert.equal((await row(entryId)).friday_outcome, "Live");
+  assert.match(decodeURIComponent(await admin.getByRole("link", { name: "Open 2-week check email" }).getAttribute("href")), /2 weeks since handover/);
+  await step("2-week check done", "Usage check recorded.");
+  await step("4-week check done", "Usage check recorded.");
+  await step("Start retainer", "Retainer started. First monthly check-in is due in 30 days.");
+  await step("Log monthly check-in", "Check-in logged. Next one is due in 30 days.");
+  assert.equal((await row(entryId)).status, "Retainer");
+  await admin.getByText("Close with a reason").click();
+  await admin.locator("select[name=reason]").selectOption("Retainer ended");
+  await admin.locator("input[name=note]").fill("Fictional test close");
+  await step("Close this client", "Closed.");
+  const closed = await row(entryId);
+  assert.equal(closed.status, "Closed");
+  assert.equal(closed.close_reason, "Retainer ended");
+  assert.equal(closed.due_date, null);
+  assert.equal((await allMail()).length, mailBefore, "Delivery steps must not send email by themselves");
 
   // Five parallel acceptances with one slot already occupied: four fill the first week and one rolls over.
   const extra = [data(1), data(2), data(3), data(4), data(5), data(6, { task: "triage unavailable" })];
@@ -203,7 +261,7 @@ try {
   await eventually(async () => (await row(noAi.requestId)).triage_state === "skipped");
   assert.ok(await byKind(noAi.requestId, "confirmation"));
   assert.equal((await events()).filter((event) => event.type === "forbidden-kit").length, 0);
-  console.log("PASS: browser intake and triage, scanner-safe accept, questionnaire, changed email held, video retry without duplicates, booked status, capacity race, decline, signed-link expiry/tampering, duplicate form, and optional AI.");
+  console.log("PASS: browser intake and triage, scanner-safe accept, questionnaire, changed email held, video retry without duplicates, booked status, review offer and scope email, delivery stages with Friday outcome to close, capacity race, decline, signed-link expiry/tampering, duplicate form, and optional AI.");
 } catch (error) {
   console.error(logs);
   throw error;
