@@ -10,6 +10,9 @@ export type WorkspaceSource = {
   source: string;
   triageFit: string | null;
   firstFix: string | null;
+  /** From the review: three other improvements, and what one week could build. */
+  improvements?: string[] | null;
+  oneWeek?: string | null;
   questionnaire: { whyNow: string; tried: string; freedTime: string } | null;
   callAt: string | null;
 };
@@ -49,6 +52,12 @@ ${line(s.triageFit, "No research yet.")}
 
 ## Likely first fix
 ${line(s.firstFix, "Not suggested yet. Confirm on the call.")}
+
+## Other improvements from the review
+${s.improvements?.length ? s.improvements.map((i) => `- ${line(i)}`).join("\n") : "None recorded."}
+
+## What one week could build
+${s.oneWeek ? `By Friday: ${line(s.oneWeek)}` : "Not suggested yet. Agree it on the call."}
 
 ## From the questionnaire
 - **Why now:** ${line(s.questionnaire?.whyNow)}

@@ -61,9 +61,12 @@ function payload(entry: Entry, kind: MailKind) {
     copy = declinedCopy(req.name, contact());
   } else {
     if (!entry.video_url) return null;
-    const offer = entry.review_finding && entry.review_friday && entry.review_proof
-      ? { finding: entry.review_finding, friday: entry.review_friday, proof: entry.review_proof } : null;
-    copy = teardownCopy(req.name, entry.video_url, offer, contact());
+    const review = entry.review_finding ? {
+      fix: entry.review_finding,
+      improvements: entry.review_improvements ?? [],
+      week: entry.review_friday && entry.review_proof ? { friday: entry.review_friday, proof: entry.review_proof } : null,
+    } : null;
+    copy = teardownCopy(req.name, entry.video_url, review, contact());
   }
   return { from, to: [to], reply_to, ...copy };
 }

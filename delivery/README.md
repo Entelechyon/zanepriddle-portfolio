@@ -28,7 +28,7 @@ Anything bigger is split into later builds.
 
 | Pipeline stage | What you do | Use | Dashboard |
 | --- | --- | --- | --- |
-| Teardown queued | Record the video. Decide the specific first week you'd sell them, or that they don't need one | | **Email the review** with the three first-week lines |
+| Teardown queued | Record the five-minute video: the one fix first and why, three other improvements, what one week could build, and one question | `REVIEW_VIDEO.md` | **Email the review** (lines start from the AI draft) |
 | Teardown sent | They reply: send page 1 of the job sheet and the booking link | `JOB_SHEET.md` | **Open scope email** |
 | Call booked | Make the workspace from the starter (automatic in live mode), load their examples, check access | the starter repo, `ACCESS.md`, `FIRST_CALL.md` | **Make workspace**, **Run readiness check** |
 | (first call) | 90-minute working session, Test 1 | `FIRST_CALL.md`, live call page, `npm run cases` | **First-call test passed**, or **Close** with "First-call test not met (no charge)" |

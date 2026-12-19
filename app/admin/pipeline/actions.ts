@@ -8,7 +8,7 @@ import { decisionToken, endSession, isAdmin, startSession } from "@/lib/pipeline
 import { decide, markBooked, prepareTeardown, queue, stopContact, type MailKind } from "@/lib/pipeline/store";
 import { httpsUrl, uuid } from "@/lib/pipeline/input";
 import { deliver, followupReady } from "@/lib/pipeline/mail";
-import { parseOffer } from "@/lib/pipeline/offer";
+import { parseReview } from "@/lib/pipeline/offer";
 
 const path = "/admin/pipeline";
 function done(message: string, id?: string): never {
@@ -71,10 +71,10 @@ export async function manageEntry(form: FormData) {
   if (op === "send") {
     const url = httpsUrl(form.get("video"));
     if (!url) done("bad-link", id);
-    const offer = parseOffer(form);
-    if (offer === "invalid") done("bad-offer", id);
+    const review = parseReview(form);
+    if (review === "invalid") done("bad-offer", id);
     if (!followupReady("teardown")) done("setup", id);
-    const prepared = await prepareTeardown(id, url, offer).catch(() => false);
+    const prepared = await prepareTeardown(id, url, review).catch(() => false);
     if (!prepared) done("unchanged", id);
     const sent = await deliver(id, "teardown").catch(() => false);
     done(sent ? "video-sent" : "video-pending", id);

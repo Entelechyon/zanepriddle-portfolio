@@ -58,6 +58,8 @@ globalThis.fetch = async (input, init) => {
       content: [{ type: "text", text: JSON.stringify({
         fitNote: "Good fit if the owner can show a typical enquiry.",
         firstFix: "Make a quote follow-up list.", suggestedWeek: data.availableMondays[0],
+        improvements: ["Draft replies for approval", "Follow up quiet quotes", "A dashboard of open quotes"],
+        oneWeek: "By Friday you'd have one list of open quotes with follow-up dates",
       }) }],
     });
   }

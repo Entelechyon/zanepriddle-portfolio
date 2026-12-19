@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
-import { readFile, mkdtemp, rm } from "node:fs/promises";
+import { readFile, readdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
@@ -74,10 +74,9 @@ try {
   await db.connect();
   assert.equal((await db.query("SELECT to_regclass('teardown_entries') AS existing")).rows[0].existing, null,
     "Refusing to reuse an existing pipeline table. Create a fresh pipeline_test database.");
-  await db.query(await readFile("db/migrations/001-client-pipeline.sql", "utf8"));
-  await db.query(await readFile("db/migrations/002-mail-payload-fingerprint.sql", "utf8"));
-  await db.query(await readFile("db/migrations/003-delivery-stages.sql", "utf8"));
-  await db.query(await readFile("db/migrations/003-delivery-stages.sql", "utf8")); // repeatable
+  const migrations = (await readdir("db/migrations")).filter((f) => /^\d+-.*\.sql$/.test(f)).sort();
+  for (const file of migrations) await db.query(await readFile(`db/migrations/${file}`, "utf8"));
+  for (const file of migrations.filter((f) => f >= "003")) await db.query(await readFile(`db/migrations/${file}`, "utf8")); // repeatable
   await start();
   browser = await chromium.launch({ executablePath: process.env.PIPELINE_TEST_CHROMIUM || undefined, args: ["--no-sandbox"] });
   const anon = await (await browser.newContext()).newPage();
@@ -130,12 +129,15 @@ try {
   assert.equal((await row(entryId)).questionnaire.whyNow, "Quotes are piling up.");
   await admin.goto(base + "/admin/pipeline");
   await admin.locator("input[name=video]").fill("https://video.example.test/ambiguous-send");
-  await admin.locator("textarea[name=finding]").fill("Quotes go out from three inboxes and nobody can see which went quiet.");
+  // The send form starts from the AI draft: fix, three improvements and the one-week build.
+  assert.equal(await admin.locator("textarea[name=fix]").inputValue(), "Make a quote follow-up list.");
+  assert.equal(await admin.locator("input[name=improvement3]").inputValue(), "A dashboard of open quotes");
+  assert.equal(await admin.locator("textarea[name=friday]").inputValue(), "one list of open quotes with follow-up dates");
   await admin.getByRole("button", { name: "Email the review" }).click();
-  await admin.getByText("Fill in all three first-week lines").waitFor();
+  await admin.getByText("For the week, fill in both lines or leave both empty.").waitFor();
   assert.equal((await row(entryId)).video_url, null);
   await admin.locator("input[name=video]").fill("https://video.example.test/ambiguous-send");
-  await admin.locator("textarea[name=finding]").fill("Quotes go out from three inboxes and nobody can see which went quiet.");
+  await admin.locator("textarea[name=fix]").fill("Give every quote a follow-up date when it's sent, because most go quiet unchased.");
   await admin.locator("textarea[name=friday]").fill("By Friday you'd have one list of open quotes, each with a follow-up date.");
   await admin.locator("textarea[name=proof]").fill("put three of your past quotes through a working version together");
   await admin.getByRole("button", { name: "Email the review" }).click();
@@ -166,8 +168,11 @@ try {
   const video = (await byKind(entryId, "teardown")).payload.text;
   assert.match(video, /https:\/\/video\.example\.test\/ambiguous-send/);
   assert.doesNotMatch(video, /cal\.example\.test/, "The review asks for a reply; the booking link comes with the scope");
-  assert.match(video, /By Friday, you'd have one list of open quotes, each with a follow-up date\./);
-  assert.match(video, /It's A\$1,200\. On our first call, we'll put three of your past quotes through a working version together\./);
+  assert.match(video, /1\. The one fix I'd make first: Give every quote a follow-up date when it's sent, because most go quiet unchased\./);
+  assert.match(video, /2\. Three other improvements I'd recommend:\n   - Draft replies for approval\n   - Follow up quiet quotes\n   - A dashboard of open quotes/);
+  assert.match(video, /3\. What we could build together in one week: by Friday, you'd have one list of open quotes, each with a follow-up date\./);
+  assert.match(video, /one question for you at the end/);
+  assert.match(video, /It's A\$1,200 for the week\. On our first call, we'll put three of your past quotes through a working version together\./);
   const scopeHref = decodeURIComponent(await admin.getByRole("link", { name: "Open scope email" }).getAttribute("href"));
   assert.match(scopeHref, /https:\/\/cal\.example\.test\/fake/);
   assert.match(scopeHref, /90-minute working session/);

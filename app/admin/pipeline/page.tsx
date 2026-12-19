@@ -14,7 +14,7 @@ const button = "rounded border border-stone-500 px-3 py-2 hover:bg-stone-100";
 const results: Record<string, string> = {
   invalid: "This action or link is invalid.",
   "bad-link": "Paste a valid HTTPS video link.",
-  "bad-offer": "Fill in all three first-week lines, or leave all three empty if you're not offering a build.",
+  "bad-offer": "Fill in the one fix first. For the week, fill in both lines or leave both empty.",
   setup: "Sending is not configured or the follow-up copy has not been enabled.",
   unchanged: "Nothing changed. This entry may have moved already or still need its acceptance email.",
   error: "The action could not be saved. Check the pipeline before trying again.",
@@ -50,6 +50,9 @@ function Card({ entry, mail, overdue, workspace }: { entry: Entry; mail: MailRow
       {entry.triage_state === "ready" ? <>
         <p className="whitespace-pre-line"><strong>AI fit note:</strong> {entry.triage_fit}</p>
         <p><strong>First fix:</strong> {entry.triage_first_fix}</p>
+        {!!entry.triage_improvements?.length && <div><strong>Other improvements:</strong><ul className="list-disc pl-6">
+          {entry.triage_improvements.map((i) => <li key={i}>{i}</li>)}</ul></div>}
+        {entry.triage_one_week && <p><strong>One week could build:</strong> by Friday, {entry.triage_one_week}</p>}
         {entry.triage_suggested_week && <p><strong>AI suggested week (not reserved):</strong> {dateLabel(entry.triage_suggested_week)}</p>}
       </> : <p><strong>AI triage:</strong> {entry.triage_state}</p>}
     </details>
@@ -78,13 +81,19 @@ function Card({ entry, mail, overdue, workspace }: { entry: Entry; mail: MailRow
         <label className="block">Video URL <input type="url" required maxLength={2000} name="video"
           placeholder="https://…" className="w-full rounded border p-2" /></label>
         <fieldset className="space-y-2 rounded border border-stone-300 p-3">
-          <legend className="px-1 text-sm font-semibold">The first week you&apos;d sell them (leave all three empty if it doesn&apos;t need a build)</legend>
-          <label className="block">What I noticed <textarea name="finding" maxLength={600} rows={2} className="w-full rounded border p-2"
-            placeholder="You've got enquiries coming in from three places, and no reliable way to see which ones haven't been followed up." /></label>
+          <legend className="px-1 text-sm font-semibold">What the video covers, written into the email (pre-filled from the AI draft; edit to match what you said)</legend>
+          <label className="block">The one fix I&apos;d make first, and why <textarea name="fix" required maxLength={600} rows={2} className="w-full rounded border p-2"
+            defaultValue={entry.triage_first_fix ?? ""}
+            placeholder="Give every quote a follow-up date the moment it's sent, because about a third of them go quiet with no one chasing" /></label>
+          {[0, 1, 2].map((n) => <label key={n} className="block">Other improvement {n + 2} <input name={`improvement${n + 1}`} maxLength={600}
+            className="w-full rounded border p-2" defaultValue={entry.triage_improvements?.[n] ?? ""}
+            placeholder={["Draft personalised replies for you to approve", "Follow up unanswered quotes automatically", "One dashboard of open opportunities"][n]} /></label>)}
+          <p className="text-sm">What we could build in one week (leave both empty if it doesn&apos;t need a paid build):</p>
           <label className="block">By Friday, you&apos;d have… <textarea name="friday" maxLength={600} rows={2} className="w-full rounded border p-2"
-            placeholder="one place to see every enquiry, who owns it and what needs following up" /></label>
+            defaultValue={entry.triage_one_week ?? ""}
+            placeholder="one list of open quotes, each with a follow-up date and a draft reply ready to approve" /></label>
           <label className="block">On our first call, we&apos;ll… <textarea name="proof" maxLength={600} rows={2} className="w-full rounded border p-2"
-            placeholder="put three of your previous enquiries through a working version together" /></label>
+            placeholder="put three of your past quotes through a working version together" /></label>
         </fieldset>
         <input type="hidden" name="op" value="send" />
         <button className={button}>Email the review</button>
