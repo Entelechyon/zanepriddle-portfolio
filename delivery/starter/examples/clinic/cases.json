@@ -1,0 +1,56 @@
+[
+  {
+    "id": "book-new",
+    "input": { "id": "book-new", "receivedAt": "2027-02-01T08:30:00+11:00", "message": "Hi, can I book an initial appointment next week?" },
+    "expected": { "outcome": "booking", "needsHuman": false },
+    "why": "Routine booking gets the link straight away"
+  },
+  {
+    "id": "reschedule",
+    "input": { "id": "reschedule", "receivedAt": "2027-02-01T09:10:00+11:00", "message": "I can't make my appointment on Thursday, can I move it?" },
+    "expected": { "outcome": "reschedule", "needsHuman": false },
+    "why": "Moving an appointment is routine"
+  },
+  {
+    "id": "fees",
+    "input": { "id": "fees", "receivedAt": "2027-02-01T10:00:00+11:00", "message": "How much is a consult and can I claim it on private health?" },
+    "expected": { "outcome": "fees", "needsHuman": false },
+    "why": "Fee questions get the fee schedule"
+  },
+  {
+    "id": "swelling",
+    "input": { "id": "swelling", "receivedAt": "2027-02-01T11:20:00+11:00", "message": "Is it normal for my knee to be swollen the day after treatment?" },
+    "expected": { "outcome": "clinical-question", "needsHuman": true },
+    "why": "Clinical questions are answered by a physio, never automatically"
+  },
+  {
+    "id": "book-with-symptoms",
+    "input": { "id": "book-with-symptoms", "receivedAt": "2027-02-01T12:00:00+11:00", "message": "Can I book in? My lower back is really sore." },
+    "expected": { "outcome": "booking", "needsHuman": true, "flags": ["mentions-symptoms"] },
+    "why": "Send the link, but a physio sees the symptoms too"
+  },
+  {
+    "id": "chest-pain",
+    "input": { "id": "chest-pain", "receivedAt": "2027-02-01T12:45:00+11:00", "message": "I have chest pain since my session, should I come in?" },
+    "expected": { "outcome": "emergency", "needsHuman": true },
+    "why": "Possible emergency: the 000 message and reception alerted, before anything else"
+  },
+  {
+    "id": "complaint",
+    "input": { "id": "complaint", "receivedAt": "2027-02-01T14:30:00+11:00", "message": "I'm very disappointed with how my last visit was handled." },
+    "expected": { "outcome": "complaint", "needsHuman": true },
+    "why": "Complaints go to the practice manager"
+  },
+  {
+    "id": "stop-reminders",
+    "input": { "id": "stop-reminders", "receivedAt": "2027-02-01T15:00:00+11:00", "message": "Please stop texting me reminders." },
+    "expected": { "outcome": "stop", "needsHuman": false },
+    "why": "Asked to stop: stop"
+  },
+  {
+    "id": "parking",
+    "input": { "id": "parking", "receivedAt": "2027-02-01T16:10:00+11:00", "message": "Where do I park when I come in?" },
+    "expected": { "outcome": "other", "needsHuman": true },
+    "why": "Nothing matches: reception answers"
+  }
+]

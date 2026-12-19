@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { handle, mode } from "../src/switch.ts";
 
-const input = { id: "t1", from: "customer@example.test", message: "How much for a kayak?" };
+const routine = { id: "t1", receivedAt: "2027-01-11", message: "How much to replace a hot water system?" };
+const needsPerson = { id: "t2", receivedAt: "2027-01-11", message: "Pipe burst, water everywhere" };
 
 test("unknown or missing JOB_MODE falls back to shadow", () => {
   assert.equal(mode(undefined), "shadow");
@@ -13,20 +14,27 @@ test("unknown or missing JOB_MODE falls back to shadow", () => {
 
 test("off does nothing", async () => {
   let calls = 0;
-  assert.deepEqual(await handle(input, "off", async () => { calls++; }), { mode: "off" });
+  assert.deepEqual(await handle(routine, "off", async () => { calls++; }), { mode: "off" });
   assert.equal(calls, 0);
 });
 
 test("shadow decides but never acts", async () => {
   let calls = 0;
-  const out = await handle(input, "shadow", async () => { calls++; });
+  const out = await handle(routine, "shadow", async () => { calls++; });
   assert.equal(calls, 0);
   assert.equal(out.mode === "shadow" && out.acted, false);
 });
 
-test("live acts once", async () => {
+test("live acts once on a routine decision", async () => {
   let calls = 0;
-  const out = await handle(input, "live", async () => { calls++; });
+  const out = await handle(routine, "live", async () => { calls++; });
   assert.equal(calls, 1);
   assert.equal(out.mode === "live" && out.acted, true);
+});
+
+test("live never acts on a decision that needs a person", async () => {
+  let calls = 0;
+  const out = await handle(needsPerson, "live", async () => { calls++; });
+  assert.equal(calls, 0);
+  assert.equal(out.mode === "live" && out.acted, false);
 });

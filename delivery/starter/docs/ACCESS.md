@@ -7,7 +7,7 @@ The paid week starts only when every box is ticked. This protects the two-busine
 - [ ] A safe place to test: a copy, a sandbox or a test record
 - [ ] One named owner who can say yes or no
 - [ ] 30 minutes a day from the person who does the job now
-- [ ] 10 to 30 real past cases in `cases/cases.json`, names and contact details removed
+- [ ] 10 to 30 real past cases in `acceptance/cases.json`, names and contact details removed
 - [ ] Check-ins booked (link in `client.json`)
 
 ## Accounts

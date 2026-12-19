@@ -1,8 +1,9 @@
 import { timingSafeEqual } from "node:crypto";
 import { handle } from "../src/switch.ts";
-import type { JobInput } from "../src/job.ts";
+import type { JobInput } from "../src/types.ts";
 
-// POST /api/run with JSON { id, from, message } and an x-job-secret header.
+// POST /api/run with JSON { id, message, receivedAt?, from?, subject?, context? }
+// and an x-job-secret header.
 // Whatever triggers the job (a form, a mail rule, Zapier, a cron) calls this.
 
 function allowed(header: string | null) {
@@ -15,10 +16,20 @@ function allowed(header: string | null) {
 
 function parse(body: unknown): JobInput | null {
   if (!body || typeof body !== "object") return null;
-  const { id, from, message } = body as Record<string, unknown>;
-  if (typeof id !== "string" || typeof from !== "string" || typeof message !== "string") return null;
-  if (message.length > 20_000) return null;
-  return { id, from, message };
+  const { id, message, receivedAt, from, subject, context } = body as Record<string, unknown>;
+  if (typeof id !== "string" || typeof message !== "string" || message.length > 20_000) return null;
+  if (from !== undefined && typeof from !== "string") return null;
+  if (subject !== undefined && typeof subject !== "string") return null;
+  if (receivedAt !== undefined && (typeof receivedAt !== "string" || Number.isNaN(Date.parse(receivedAt)))) return null;
+  if (context !== undefined && (typeof context !== "object" || context === null || Array.isArray(context))) return null;
+  return {
+    id,
+    message,
+    receivedAt: typeof receivedAt === "string" ? receivedAt : new Date().toISOString(),
+    ...(from ? { from } : {}),
+    ...(subject ? { subject } : {}),
+    ...(context ? { context: context as JobInput["context"] } : {}),
+  };
 }
 
 export async function POST(request: Request) {

@@ -8,8 +8,8 @@ Sources: the first call run sheet, the first week scope and terms, and the FDE d
 
 | Pipeline stage | What you do | Use | Dashboard button |
 | --- | --- | --- | --- |
-| Call booked | Copy the starter, fill the job sheet from the questionnaire, tick the readiness list | `starter/`, `JOB_SHEET.md`, `ACCESS.md` | |
-| (first call) | Outcome, baseline, watch it done, build on real examples, run the done-test | Run sheet, `npm run cases` | **Done-test met: prototype shown**, or **Close** with "Done-test not met on the first call (no charge)" |
+| Call booked | Copy the starter, fill the job sheet and briefing from the questionnaire and research, tick the readiness list | `starter/`, `JOB_SHEET.md`, `BRIEFING.md`, `ACCESS.md` | |
+| (first call) | Outcome, baseline, watch it done, agree the done-test and `npm run freeze`, build, show the demo screen | Run sheet, `npm run verify`, demo screen | **Done-test met: prototype shown**, or **Close** with "Done-test not met on the first call (no charge)" |
 | Prototype shown | Paste the Stripe payment link, open the payment email, send it | Stripe payment link | **Save payment link**, **Open payment email**, **I've sent the payment email** |
 | Prototype shown / Paid | Finish the agreed scope within two business days; daily check-in notes; shadow run on day 4 | `CHECKIN_NOTE.md`, `JOB_MODE=shadow` | **Mark paid (checked in Stripe)** |
 | Paid | Go/no-go on day 5 against the done-test, switch to live, hand over | `RUNBOOK.md` | **Go/no-go passed: week done** |
@@ -23,4 +23,6 @@ The dashboard never emails a client by itself in this part of the pipeline. The 
 
 ## After every client: harvest
 
-Within a week of handover, copy anything reusable back into `starter/`: a better `decide()` pattern, a connector, a check, a sharper line in a template. Strip the client's details first. Each client should make the next one faster.
+Within a week of handover, copy anything reusable back into `starter/src/components/` or `starter/examples/`: a better `decide()` pattern, a connector, a check, a sharper line in a template. Strip the client's details first and add fictional cases. Each client should make the next one faster.
+
+The starter is moving to its own private template repo so each client workspace can be made from it automatically (stage 3 of the live-call build design).

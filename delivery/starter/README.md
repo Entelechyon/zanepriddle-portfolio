@@ -1,26 +1,23 @@
 # Client system starter
 
-Copy this folder for each new client. It gives every build the same bones: one job, an off/shadow/live switch, a real-case test set, a webhook to trigger it, and the five delivery documents.
+Every first-call build starts here. It gives each client the same bones: one job built from tested components, a demo screen the client can try on the call, agreed examples that the build can't quietly change, an off/shadow/live switch, and the delivery documents.
 
-## New client in ten minutes
-
-1. Create a private GitHub repo **in the client's account** (or in yours, transferred at handover) and copy this folder's contents into it.
-2. Fill in `client.json`: the client, the job, decision-maker, owner, dates, the check-in booking link and the pipeline entry link.
-3. Fill in `docs/JOB_SHEET.md` from Part 2 of the questionnaire before the first call.
-4. Work through `docs/ACCESS.md` with the client: invites, not passwords.
-5. Create a Vercel project **in the client's Vercel account**, linked to the repo. Set `JOB_MODE=shadow` and a long random `JOB_WEBHOOK_SECRET` (see `.env.example`).
-6. On the first call, put their 3 to 5 real examples in `cases/cases.json`, write `decide()` and `act()` in `src/job.ts`, and run `npm run cases`.
+Fictional examples only. Never put real customer or patient details in this repo.
 
 ## What's in it
 
 | Path | What it is |
 | --- | --- |
-| `src/job.ts` | The one job. `decide()` works out the answer with no side effects; `act()` does it. The example sorts enquiries: replace it. |
-| `src/switch.ts` | `JOB_MODE`: `off` (by hand), `shadow` (decide and log, don't act), `live`. Anything else falls back to shadow. |
-| `api/run.ts` | `POST /api/run` with an `x-job-secret` header. Whatever triggers the job calls this. |
-| `cases/cases.json` | 10 to 30 real past cases with the right answer and why. Frozen once agreed; add each new mistake found. |
-| `scripts/run-cases.ts` | The done-test. Runs every case through `decide()`, never `act()`. |
-| `docs/` | Job sheet, access and readiness, daily check-in note, runbook, 2- and 4-week usage check. |
+| `src/job.ts` | The client's one job: `decide()` with no side effects. Points at the plumbing example until the build replaces it. |
+| `src/components/` | The component library: `classify` (sort messages by rules, say why), `exceptions` (stop, already decided, complaint, legal), `followup` (business-day follow-ups that stop when they should), `approval` (queue anything that needs a person). |
+| `examples/` | Three fictional businesses built from the components: `trades` (quote follow-up), `clinic` (front-desk inbox), `hire` (enquiries). 29 agreed cases between them. |
+| `acceptance/cases.json` | The agreed examples: input, the answer it must give, and why. The done-test. |
+| `acceptance/LOCK.json` | Written by `npm run freeze` when scope is agreed. The verifier fails if the cases change after this. |
+| `scripts/verify.ts` | The done-test: runs every case through `decide()`, never `act()`. |
+| `src/demo/` | The demo screen: what came in, what it decided, what it would do next, why, and whether a person is needed. Plus "Try one" for the client to type their own. |
+| `src/switch.ts`, `api/run.ts` | `JOB_MODE` off / shadow / live, and `POST /api/run` with an `x-job-secret` header. Live mode still never acts on anything that needs a person. |
+| `CLAUDE.md`, `.claude/settings.json` | Rules for the build agent: build only to the frozen scope, log ideas instead of building them, never touch the cases or the checks. |
+| `docs/` | Job sheet, research briefing, proposed changes, access and readiness, daily check-in, runbook, usage checks. |
 
 ## Commands
 
@@ -28,11 +25,24 @@ Needs Node 22.18 or later (it runs TypeScript directly).
 
 ```bash
 npm install
-npm run cases    # the done-test on real cases
-npm test         # the switch behaves
-npm run verify   # types, tests and cases together
+npm run verify   # types, tests, the client's cases, the examples, and the demo build
+npm run cases    # just the done-test
+npm run build    # the demo screen, into public/ (open public/index.html)
+npm run freeze -- "Agreed by Jo on the call"   # Zane only, at Confirm
 ```
 
-## Not tested yet
+## How the cases stay honest
 
-The code, tests and cases run locally. Deploying `api/run.ts` to Vercel as a plain function has not been tried yet; check it on the first client and fix this README if a setting is needed. If the job needs a page or a dashboard rather than a webhook, start a Next.js app and move `src/` into it.
+The build agent must never be able to mark its own exam. Three layers:
+
+1. `.claude/settings.json` stops the agent's file tools editing `acceptance/`, the verifier, the job sheet, CI and these rules.
+2. `npm run freeze` records a hash of the cases in `acceptance/LOCK.json`; `npm run cases` fails if they no longer match.
+3. The build runner (stage 2) also checks against its own frozen copy kept outside this repo, because the agent could still change files through the shell. That copy is the one that counts.
+
+## On Vercel
+
+`vercel.json` builds the demo screen as a static page into `public/` (`npm run build`). The demo needs no server and sends nothing. Not yet deployed: the first Vercel run happens in stage 2, including whether `api/run.ts` needs a setting to load the `.ts` imports.
+
+## After every client: harvest
+
+Within a week of handover, copy anything reusable into `src/components/` or `examples/`, with the client's details stripped and a fictional example and cases added. Each client should make the next one faster.

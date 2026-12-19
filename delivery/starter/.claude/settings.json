@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(/acceptance/**)",
+      "Edit(/scripts/verify.ts)",
+      "Edit(/scripts/freeze.ts)",
+      "Edit(/src/check.ts)",
+      "Edit(/docs/JOB_SHEET.md)",
+      "Edit(/.github/**)",
+      "Edit(/.claude/**)",
+      "Edit(/CLAUDE.md)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git tag *)",
+      "Bash(curl *)",
+      "Bash(wget *)"
+    ]
+  }
+}

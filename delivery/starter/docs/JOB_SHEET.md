@@ -37,14 +37,16 @@ Steps, people, tools. Watch it done once on a real example.
 Where someone checks, and how odd cases get passed back.
 
 ## 6. Done-test
-What "working" means, checked on the real past cases in `cases/cases.json`.
+What "working" means, checked on the real past cases in `acceptance/cases.json`.
 
 - Passes at least ___ of ___ cases, including the awkward one.
 - Mistakes that must never happen:
   -
   -
 
-**Locked on:** (date) **Agreed by:** (name, by reply email)
+**Locked on:** (date) **Agreed by:** (name, by reply email) **Scope version:** (from `acceptance/LOCK.json`)
+
+Once locked, this section and the cases change only through `docs/PROPOSED_CHANGES.md` and a new scope version.
 
 ## 7. Access and risks
 Logins needed (see `ACCESS.md`), data touched, privacy notes.
