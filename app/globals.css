@@ -42,6 +42,27 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* No orphans: a paragraph never ends on one short word alone, and headings
+   break into even lines. Browsers without support keep normal wrapping. */
+p,
+li,
+dd,
+dt,
+blockquote,
+figcaption,
+label,
+legend,
+summary {
+  text-wrap: pretty;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+}
+
 ::selection {
   background: var(--orange);
   color: var(--ink);

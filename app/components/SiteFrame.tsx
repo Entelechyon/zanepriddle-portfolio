@@ -23,7 +23,7 @@ export default function SiteFrame({
   stickyCta?: boolean;
 }) {
   return (
-    <div className="flex min-h-screen flex-col bg-paper text-ink">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-paper text-ink">
       <header className="sticky top-0 z-20 border-b-[1.5px] border-ink bg-paper/90 backdrop-blur">
         <div className="mx-auto flex min-h-[4.25rem] max-w-[77.5rem] flex-wrap items-center justify-between gap-x-6 px-5 sm:px-8">
           <Link href="/" className="display text-xl !tracking-[-0.02em] transition-colors hover:text-orange-text">
@@ -45,8 +45,8 @@ export default function SiteFrame({
       <footer className={`border-t-[1.5px] border-ink ${stickyCta ? "pb-[4.5rem] sm:pb-0" : ""}`}>
         <div className="mx-auto flex max-w-[77.5rem] flex-col gap-2 px-5 py-7 text-sm text-ink-soft sm:flex-row sm:items-center sm:justify-between sm:px-8">
           <p>
-            Zane Priddle, Melbourne ·{" "}
-            <a href="mailto:zane@zanepriddle.com" className="text-orange-text underline underline-offset-2 hover:text-ink">
+            Zane Priddle, Melbourne <span className="max-[430px]:hidden">·</span>{" "}
+            <a href="mailto:zane@zanepriddle.com" className="max-[430px]:block text-orange-text underline underline-offset-2 hover:text-ink">
               zane@zanepriddle.com
             </a>
           </p>

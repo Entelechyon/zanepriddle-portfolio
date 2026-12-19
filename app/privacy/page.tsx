@@ -66,7 +66,7 @@ export default function PrivacyPage() {
             your system live while we talk. I keep the video and transcript in my own private storage
             for 30 days, to check what we agreed and to write your handover, then delete them unless
             you agree to me keeping them longer. I won’t use any part of a recording in marketing
-            without your separate written permission.
+            without your separate written&nbsp;permission.
           </p>
 
           <h2 className={h2}>Your choices</h2>
