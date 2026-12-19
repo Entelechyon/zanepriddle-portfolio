@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, useTransition } from "react";
 import type { Draft } from "@/lib/live/scope";
+import { AfterCall, type AfterCallState } from "./after-call";
 import { confirmAndBuild, loadConfirm, notetaker, pasteNotes, proposal, refreshNow, retention } from "./actions";
 
 type Line = { id: string; speaker: string | null; text: string; source: string };
@@ -11,6 +12,7 @@ type State = {
   botState: string; consentAt: string | null;
   recording: { video: boolean; savedAt: string | null; error: string | null; keepUntil: string | null; extended: boolean; keepNote: string | null; marketingOk: string | null }; scopeVersion: number; draft: Draft | null; draftAt: string | null; drafting: boolean; draftError: string | null;
   transcript: Line[]; lineCount: number; proposals: Proposal[]; builds: Build[]; meetingUrl: string | null; repo: string | null; pinnedPreview: string | null;
+  afterCall: AfterCallState;
 };
 
 const button = "btn btn-ghost btn-sm";
@@ -189,5 +191,8 @@ export function LiveCall({ id, client }: { id: string; client: string }) {
         <button className={button} disabled={pending || !idea.trim()} onClick={() => run(() => proposal(id, "add", idea), () => setIdea(""))}>Add</button>
       </div>
     </section>}
+
+    {(state.consentAt || state.scopeVersion > 0 || state.botState === "ended" || state.afterCall.items.length > 0) &&
+      <AfterCall id={id} state={state.afterCall} ended={state.botState === "ended"} pending={pending} run={run} />}
   </main>;
 }
