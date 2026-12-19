@@ -39,15 +39,22 @@ globalThis.fetch = async (input, init) => {
     return Response.json({ id });
   }
   if (url.hostname === "api.anthropic.com") {
-    assert.equal(new Headers(init.headers).get("x-api-key"), "local-stub");
+    const headers = new Headers(init.headers);
+    assert.ok(headers.get("x-api-key") === "local-stub" || headers.get("authorization") === "Bearer local-stub");
     const body = JSON.parse(init.body);
     const data = JSON.parse(body.messages[0].content);
     assert.equal(data.answers.email, undefined);
     assert.equal(data.answers.website, undefined);
     assert.equal(data.answers.name, undefined);
+    assert.ok(!init.body.includes("@"), "no email address reaches the model");
+    // Test websites are fictional, so no research tools are offered.
+    assert.equal(data.website, null);
+    assert.equal(body.tools, undefined);
     log({ type: "claude" });
     if (data.answers.task.includes("triage unavailable")) return Response.json({}, { status: 503 });
     return Response.json({
+      id: "msg_stub", type: "message", role: "assistant", model: body.model,
+      stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 },
       content: [{ type: "text", text: JSON.stringify({
         fitNote: "Good fit if the owner can show a typical enquiry.",
         firstFix: "Make a quote follow-up list.", suggestedWeek: data.availableMondays[0],
