@@ -6,7 +6,8 @@ import { addToList } from "@/lib/pipeline/kit";
 import { saveIntake } from "@/lib/pipeline/store";
 import { draftTriage } from "@/lib/pipeline/triage";
 
-export const maxDuration = 45;
+// Triage research runs in after() and shares this limit (300 s is the Hobby maximum).
+export const maxDuration = 300;
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);

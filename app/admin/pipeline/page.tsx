@@ -48,7 +48,7 @@ function Card({ entry, mail, overdue, workspace }: { entry: Entry; mail: MailRow
       <p><strong>Customer source:</strong> {req.source}</p>
       <p><strong>Kit opt-in:</strong> {req.updates ? "Yes" : "No"}</p>
       {entry.triage_state === "ready" ? <>
-        <p><strong>AI fit note:</strong> {entry.triage_fit}</p>
+        <p className="whitespace-pre-line"><strong>AI fit note:</strong> {entry.triage_fit}</p>
         <p><strong>First fix:</strong> {entry.triage_first_fix}</p>
         {entry.triage_suggested_week && <p><strong>AI suggested week (not reserved):</strong> {dateLabel(entry.triage_suggested_week)}</p>}
       </> : <p><strong>AI triage:</strong> {entry.triage_state}</p>}
