@@ -25,7 +25,7 @@ Use [Neon on the existing Vercel project](https://vercel.com/docs/postgres). Giv
 | `PIPELINE_ADMIN_PASSWORD` | Required to sign in. Generate an independent high-entropy password of at least 32 bytes. No default. |
 | `PIPELINE_SIGNING_SECRET` | Required for signed links and the admin session. Generate a separate random secret of at least 32 bytes. Rotation invalidates existing links and sessions. |
 | `ANTHROPIC_API_KEY` | Optional. Server-side only. Leave unset until you approve sharing the relevant free-text intake details with Anthropic. |
-| `ANTHROPIC_MODEL` | Optional override; defaults to `claude-haiku-4-5-20251001`. |
+| `ANTHROPIC_MODEL` | Optional override; defaults to `claude-haiku-5-5` at low effort. Haiku 5.5 rejects `temperature` and assistant prefill, so don't add them. |
 | `CALCOM_BOOKING_URL` | Required for sending the video. The public HTTPS booking URL you choose. |
 | `PIPELINE_EMAIL_MODE` | Set `test` in Preview; it accepts only fictional `.test` submissions, only addresses Resend mail to `delivered@resend.dev` and disables Kit. Set `live` **only after approving follow-up copy** in a Vercel Production deployment. If unset in Production, only the original two intake emails are enabled. |
 | `PIPELINE_TEST_ORIGIN` | Optional Preview/local override for signed links (e.g. local loopback URL); default on Vercel Preview is `https://${VERCEL_URL}`. Production links use `https://zanepriddle.com`. |
